@@ -294,7 +294,9 @@ export default function Dex() {
             {/* Asks (Sells) */}
             <div className="flex-1 overflow-y-auto scrollbar-hide p-2 space-y-0.5">
               <div className="flex flex-col-reverse">
-                {ORDER_BOOK.asks.map((ask, i) => (
+                {ordersLoading ? (
+                  <div className="text-center text-red-500/50 text-xs py-4">Loading orders...</div>
+                ) : (ORDER_BOOK.asks.length > 0 ? ORDER_BOOK.asks : []).map((ask, i) => (
                    <div key={`ask-${i}`} className="grid grid-cols-3 text-xs hover:bg-red-900/20 cursor-pointer relative group">
                     <div className="absolute right-0 top-0 bottom-0 bg-red-900/10 z-0 transition-all duration-500" style={{ width: `${Math.random() * 60}%` }} />
                     <div className="relative z-10 flex items-center gap-1 pl-1">
@@ -317,7 +319,7 @@ export default function Dex() {
 
               {/* Bids (Buys) */}
               <div>
-                {ORDER_BOOK.bids.map((bid, i) => (
+                {(ORDER_BOOK.bids.length > 0 ? ORDER_BOOK.bids : []).map((bid, i) => (
                   <div key={`bid-${i}`} className="grid grid-cols-3 text-xs hover:bg-green-900/10 cursor-pointer relative group">
                     <div className="absolute right-0 top-0 bottom-0 bg-green-900/5 z-0 transition-all duration-500" style={{ width: `${Math.random() * 60}%` }} />
                     <div className="relative z-10 flex items-center gap-1 pl-1">
@@ -405,23 +407,20 @@ export default function Dex() {
             </div>
             
             <div className="overflow-y-auto flex-1 p-2 space-y-0.5 scrollbar-hide">
-              {RECENT_TRADES.map((trade, i) => (
-                <div key={i} className="grid grid-cols-4 text-xs hover:bg-red-900/10 p-1 border-b border-red-900/5 last:border-0">
-                  <span className={`font-mono ${trade.type === 'buy' ? "text-emerald-500" : "text-red-400"}`}>{trade.price.toFixed(4)}</span>
-                  <span className="text-right text-red-200/70 font-mono">{trade.amount.toLocaleString()}</span>
-                  <span className="text-right text-red-200/40">{trade.time}</span>
-                  <span className={`text-right uppercase text-[10px] font-bold ${trade.type === 'buy' ? "text-emerald-500" : "text-red-400"}`}>{trade.type}</span>
-                </div>
-              ))}
-               {/* Fake extra rows for density */}
-               {Array.from({length: 5}).map((_, i) => (
-                  <div key={`fake-${i}`} className="grid grid-cols-4 text-xs opacity-40 grayscale hover:grayscale-0 hover:opacity-100 p-1">
-                    <span className="text-emerald-500 font-mono">0.00{40 + i}</span>
-                    <span className="text-right text-red-200/70 font-mono">{(100 * i + 50).toLocaleString()}</span>
-                    <span className="text-right text-red-200/40">12:4{3-i}:00</span>
-                    <span className="text-right uppercase text-[10px] font-bold text-emerald-500">BUY</span>
+              {ordersLoading ? (
+                <div className="text-center text-red-500/50 text-xs py-4">Loading trades...</div>
+              ) : RECENT_TRADES.length === 0 ? (
+                <div className="text-center text-red-500/50 text-xs py-4">No recent trades</div>
+              ) : (
+                RECENT_TRADES.map((trade, i) => (
+                  <div key={i} className="grid grid-cols-4 text-xs hover:bg-red-900/10 p-1 border-b border-red-900/5 last:border-0">
+                    <span className={`font-mono ${trade.type === 'buy' ? "text-emerald-500" : "text-red-400"}`}>{trade.price.toFixed(4)}</span>
+                    <span className="text-right text-red-200/70 font-mono">{trade.amount.toLocaleString()}</span>
+                    <span className="text-right text-red-200/40">{trade.time}</span>
+                    <span className={`text-right uppercase text-[10px] font-bold ${trade.type === 'buy' ? "text-emerald-500" : "text-red-400"}`}>{trade.type}</span>
                   </div>
-               ))}
+                ))
+              )}
             </div>
           </Card>
         </div>
@@ -451,7 +450,7 @@ export default function Dex() {
                   <div className="space-y-2 group">
                     <div className="flex justify-between text-[10px] text-red-400/70 uppercase font-bold">
                       <span>Pay with</span>
-                      <span>Bal: 0.00 GAS</span>
+                      <span>Bal: {parseFloat(gasBalance).toFixed(2)} GAS</span>
                     </div>
                     <div className="relative">
                       <Input 
@@ -480,7 +479,7 @@ export default function Dex() {
                   <div className="space-y-2 group">
                     <div className="flex justify-between text-[10px] text-red-400/70 uppercase font-bold">
                       <span>Receive</span>
-                      <span>Bal: 0.00 PFORK</span>
+                      <span>Bal: {parseFloat(pforkBalance).toFixed(2)} PFORK</span>
                     </div>
                     <div className="relative">
                       <Input 
