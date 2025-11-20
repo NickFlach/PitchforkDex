@@ -2,6 +2,7 @@ import React from "react";
 import { motion } from "framer-motion";
 import { useLocation } from "wouter";
 import bgImage from "@assets/generated_images/revolutionary_crowd_with_pitchforks_in_dark_red_atmosphere.png";
+import { DEX_CONTRACT_ADDRESS } from "@/config";
 
 export default function Landing() {
   const [, setLocation] = useLocation();
@@ -58,7 +59,7 @@ export default function Landing() {
           transition={{ delay: 2, duration: 2 }}
           className="absolute bottom-10 text-xs font-mono text-red-900/60"
         >
-          POWERED BY NEO X &bull; CONTRACT: 0x2164...60F
+          POWERED BY NEO X &bull; CONTRACT: {DEX_CONTRACT_ADDRESS.slice(0, 10)}...{DEX_CONTRACT_ADDRESS.slice(-4)}
         </motion.div>
       </div>
 

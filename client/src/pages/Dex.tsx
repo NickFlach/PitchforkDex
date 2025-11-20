@@ -13,6 +13,7 @@ import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceL
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import TokenManager from "./TokenManager";
+import { DEX_CONTRACT_ADDRESS, EXPLORER_URL } from "@/config";
 
 // Mock Data
 const ORDER_BOOK = {
@@ -225,7 +226,7 @@ export default function Dex() {
               ) : isConnected ? (
                 <div className="flex items-center gap-2">
                   <div className="w-2 h-2 bg-green-500 rounded-full shadow-[0_0_10px_#22c55e]" />
-                  0x216...60F
+                  {DEX_CONTRACT_ADDRESS.slice(0, 6)}...{DEX_CONTRACT_ADDRESS.slice(-4)}
                 </div>
               ) : (
                 <div className="flex items-center gap-2">
