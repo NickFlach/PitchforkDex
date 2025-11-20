@@ -25,18 +25,24 @@ export function Web3Provider({ children }: { children: ReactNode }) {
   const [pforkContract, setPforkContract] = useState<Contract | null>(null);
 
   useEffect(() => {
-    // Check if already connected
+    // Check if already connected (don't auto-request if not connected)
     const checkConnection = async () => {
-      const addr = await getConnectedAddress();
-      if (addr && typeof window.ethereum !== 'undefined') {
-        const browserProvider = new BrowserProvider(window.ethereum);
-        setProvider(browserProvider);
-        setAddress(addr);
-        
-        // Initialize contracts
-        const signer = await browserProvider.getSigner();
-        setDexContract(new Contract(DEX_CONTRACT_ADDRESS, DEX_ABI, signer));
-        setPforkContract(new Contract(PFORK_TOKEN_ADDRESS, ERC20_ABI, signer));
+      if (typeof window.ethereum === 'undefined') return;
+      
+      try {
+        const accounts = await window.ethereum.request({ method: 'eth_accounts' });
+        if (accounts.length > 0) {
+          const browserProvider = new BrowserProvider(window.ethereum);
+          setProvider(browserProvider);
+          setAddress(accounts[0]);
+          
+          // Initialize contracts
+          const signer = await browserProvider.getSigner();
+          setDexContract(new Contract(DEX_CONTRACT_ADDRESS, DEX_ABI, signer));
+          setPforkContract(new Contract(PFORK_TOKEN_ADDRESS, ERC20_ABI, signer));
+        }
+      } catch (error) {
+        console.error('Connection check failed:', error);
       }
     };
     

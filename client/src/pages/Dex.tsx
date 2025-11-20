@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLocation } from "wouter";
 import { ArrowRightLeft, TrendingUp, History, Wallet, AlertTriangle, Radio, BookOpen, ShieldAlert, ChevronUp, ChevronDown, Zap, Settings, Clock, Lock } from "lucide-react";
@@ -15,6 +15,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import TokenManager from "./TokenManager";
 import { DEX_CONTRACT_ADDRESS, EXPLORER_URL } from "@/config";
 import { useWeb3 } from "@/contexts/Web3Context";
+import { useDexBalances, useOrderBook, useMakeOrder, useFillOrder } from "@/hooks/useDexContract";
 
 // Mock Data
 const ORDER_BOOK = {
@@ -88,6 +89,11 @@ const NEWS_TICKER = [
 export default function Dex() {
   const [, setLocation] = useLocation();
   const { address, isConnected, isConnecting, connect, disconnect } = useWeb3();
+  const { pforkBalance, gasBalance, refetch: refetchBalances } = useDexBalances();
+  const { orders: orderBookData, loading: ordersLoading } = useOrderBook();
+  const { makeOrder: contractMakeOrder, loading: makeOrderLoading } = useMakeOrder();
+  const { fillOrder: contractFillOrder, loading: fillOrderLoading } = useFillOrder();
+  
   const [porkAmount, setPorkAmount] = useState("");
   const [gasAmount, setGasAmount] = useState("");
   const [tickerIndex, setTickerIndex] = useState(0);
@@ -98,13 +104,13 @@ export default function Dex() {
   const [isPrivateOrder, setIsPrivateOrder] = useState(false);
   const [privateTakerAddress, setPrivateTakerAddress] = useState("");
 
-  // Auto-connect on mount
+  // Auto-connect only once on mount if not already connecting
   useEffect(() => {
-    if (!isConnected && !isConnecting) {
-      const timer = setTimeout(() => handleConnect(), 1000);
+    if (!isConnected && !isConnecting && !address) {
+      const timer = setTimeout(() => handleConnect(), 1500);
       return () => clearTimeout(timer);
     }
-  }, []);
+  }, [isConnected, isConnecting, address]);
 
   // Ticker animation
   useEffect(() => {
@@ -132,6 +138,13 @@ export default function Dex() {
       });
     }
   };
+
+  // Process order book data into asks and bids
+  const processedOrderBook = useMemo(() => {
+    const asks = ORDER_BOOK.asks;
+    const bids = ORDER_BOOK.bids;
+    return { asks, bids };
+  }, []);
 
   const handleDisconnect = () => {
     disconnect();
