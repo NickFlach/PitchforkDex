@@ -86,6 +86,7 @@ export default function Dex() {
   const [porkAmount, setPorkAmount] = useState("");
   const [gasAmount, setGasAmount] = useState("");
   const [tickerIndex, setTickerIndex] = useState(0);
+  const [showDisconnect, setShowDisconnect] = useState(false);
 
   // Auto-connect simulation
   useEffect(() => {
@@ -106,12 +107,25 @@ export default function Dex() {
     setTimeout(() => {
       setIsConnected(true);
       setIsConnecting(false);
+      setShowDisconnect(false);
       toast({
         title: "Connected to NEO X",
         description: "RPC Endpoint: mainnet-5.rpc.banelabs.org",
         className: "bg-black border-red-900 text-red-500 font-mono"
       });
     }, 1500);
+  };
+
+  const handleDisconnect = () => {
+    setIsConnected(false);
+    setShowDisconnect(false);
+    setPorkAmount("");
+    setGasAmount("");
+    toast({
+      title: "Wallet Disconnected",
+      description: "Your connection has been terminated",
+      className: "bg-black border-red-900 text-red-200"
+    });
   };
 
   return (
@@ -188,25 +202,41 @@ export default function Dex() {
             </div>
             <span>GAS: $4.20 <span className="text-green-500">(+2.4%)</span></span>
           </div>
-          <Button 
-            onClick={isConnected ? undefined : handleConnect}
-            variant="outline" 
-            className={`border-red-600 text-red-500 hover:bg-red-900/20 hover:text-red-400 min-w-[160px] font-heading tracking-wider transition-all duration-300 ${isConnected ? "bg-red-900/10 border-green-900/50 text-green-500 shadow-[0_0_10px_rgba(34,197,94,0.1)]" : "shadow-[0_0_10px_rgba(220,38,38,0.2)]"}`}
-          >
-            {isConnecting ? (
-              <span className="animate-pulse">CONNECTING...</span>
-            ) : isConnected ? (
-              <div className="flex items-center gap-2">
-                <div className="w-2 h-2 bg-green-500 rounded-full shadow-[0_0_10px_#22c55e]" />
-                0x216...60F
-              </div>
-            ) : (
-              <div className="flex items-center gap-2">
-                <Wallet className="w-4 h-4" />
-                CONNECT
-              </div>
+          <div className="relative">
+            <Button 
+              onClick={() => isConnected ? setShowDisconnect(!showDisconnect) : handleConnect()}
+              variant="outline" 
+              className={`border-red-600 text-red-500 hover:bg-red-900/20 hover:text-red-400 min-w-[160px] font-heading tracking-wider transition-all duration-300 ${isConnected ? "bg-red-900/10 border-green-900/50 text-green-500 shadow-[0_0_10px_rgba(34,197,94,0.1)]" : "shadow-[0_0_10px_rgba(220,38,38,0.2)]"}`}
+            >
+              {isConnecting ? (
+                <span className="animate-pulse">CONNECTING...</span>
+              ) : isConnected ? (
+                <div className="flex items-center gap-2">
+                  <div className="w-2 h-2 bg-green-500 rounded-full shadow-[0_0_10px_#22c55e]" />
+                  0x216...60F
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <Wallet className="w-4 h-4" />
+                  CONNECT
+                </div>
+              )}
+            </Button>
+            {isConnected && showDisconnect && (
+              <motion.div
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="absolute top-full right-0 mt-2 bg-black border-2 border-red-600 rounded z-50 w-48"
+              >
+                <button
+                  onClick={handleDisconnect}
+                  className="w-full px-4 py-3 text-left text-red-400 hover:bg-red-900/30 hover:text-red-200 font-mono text-sm transition-colors border-t border-red-900 first:border-t-0"
+                >
+                  ✕ DISCONNECT WALLET
+                </button>
+              </motion.div>
             )}
-          </Button>
+          </div>
         </div>
       </header>
 
