@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLocation } from "wouter";
-import { ArrowRightLeft, TrendingUp, History, Wallet, AlertTriangle, Radio, BookOpen, ShieldAlert, ChevronUp, ChevronDown, Zap, Settings, Clock, Lock } from "lucide-react";
+import { ArrowRightLeft, TrendingUp, History, Wallet, AlertTriangle, Radio, BookOpen, ShieldAlert, ChevronUp, ChevronDown, Zap, Settings, Clock, Lock, Droplet } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,7 +15,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import TokenManager from "./TokenManager";
 import { DEX_CONTRACT_ADDRESS, EXPLORER_URL } from "@/config";
 import { useWeb3 } from "@/contexts/Web3Context";
-import { useDexBalances, useOrderBook, useMakeOrder, useFillOrder } from "@/hooks/useDexContract";
+import { useDexBalances, useOrderBook, useMakeOrder, useFillOrder, useDepositToken } from "@/hooks/useDexContract";
 
 // Mock Data
 const ORDER_BOOK = {
@@ -93,9 +93,12 @@ export default function Dex() {
   const { orders: orderBookData, loading: ordersLoading } = useOrderBook();
   const { makeOrder: contractMakeOrder, loading: makeOrderLoading } = useMakeOrder();
   const { fillOrder: contractFillOrder, loading: fillOrderLoading } = useFillOrder();
+  const { depositToken, loading: depositLoading } = useDepositToken();
   
   const [porkAmount, setPorkAmount] = useState("");
   const [gasAmount, setGasAmount] = useState("");
+  const [depositGasAmount, setDepositGasAmount] = useState("");
+  const [depositPforkAmount, setDepositPforkAmount] = useState("");
   const [tickerIndex, setTickerIndex] = useState(0);
   const [showDisconnect, setShowDisconnect] = useState(false);
   
@@ -159,6 +162,64 @@ export default function Dex() {
     setTimeout(() => {
       setLocation("/");
     }, 500);
+  };
+
+  const handleDepositGas = async () => {
+    if (!depositGasAmount || parseFloat(depositGasAmount) <= 0) {
+      toast({
+        title: "Invalid Amount",
+        description: "Enter a positive amount",
+        variant: "destructive",
+        className: "bg-black border-red-900 text-red-500 font-mono"
+      });
+      return;
+    }
+    try {
+      await depositToken(depositGasAmount, true);
+      toast({
+        title: "Deposit Successful",
+        description: `Deposited ${depositGasAmount} GAS`,
+        className: "bg-black border-emerald-900 text-emerald-200 font-mono"
+      });
+      setDepositGasAmount("");
+      refetchBalances();
+    } catch (error: any) {
+      toast({
+        title: "Deposit Failed",
+        description: error.message || "Failed to deposit",
+        variant: "destructive",
+        className: "bg-black border-red-900 text-red-500 font-mono"
+      });
+    }
+  };
+
+  const handleDepositPfork = async () => {
+    if (!depositPforkAmount || parseFloat(depositPforkAmount) <= 0) {
+      toast({
+        title: "Invalid Amount",
+        description: "Enter a positive amount",
+        variant: "destructive",
+        className: "bg-black border-red-900 text-red-500 font-mono"
+      });
+      return;
+    }
+    try {
+      await depositToken(depositPforkAmount, false);
+      toast({
+        title: "Deposit Successful",
+        description: `Deposited ${depositPforkAmount} PFORK`,
+        className: "bg-black border-emerald-900 text-emerald-200 font-mono"
+      });
+      setDepositPforkAmount("");
+      refetchBalances();
+    } catch (error: any) {
+      toast({
+        title: "Deposit Failed",
+        description: error.message || "Failed to deposit",
+        variant: "destructive",
+        className: "bg-black border-red-900 text-red-500 font-mono"
+      });
+    }
   };
 
   return (
@@ -431,13 +492,81 @@ export default function Dex() {
             {/* Decor */}
             <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-red-600 to-transparent z-20" />
             
-            <Tabs defaultValue="buy" className="w-full flex-1 flex flex-col">
-              <TabsList className="grid w-full grid-cols-2 bg-red-950/30 p-1 h-14 rounded-none border-b border-red-900/30">
-                <TabsTrigger value="buy" className="h-full data-[state=active]:bg-emerald-900/20 data-[state=active]:text-emerald-400 data-[state=active]:border-b-2 data-[state=active]:border-emerald-500 text-red-500/50 font-heading tracking-widest rounded-none transition-all">BUY</TabsTrigger>
-                <TabsTrigger value="sell" className="h-full data-[state=active]:bg-red-900/20 data-[state=active]:text-red-100 data-[state=active]:border-b-2 data-[state=active]:border-red-500 text-red-500/50 font-heading tracking-widest rounded-none transition-all">SELL</TabsTrigger>
+            <Tabs defaultValue="deposit" className="w-full flex-1 flex flex-col">
+              <TabsList className="grid w-full grid-cols-3 bg-red-950/30 p-1 h-14 rounded-none border-b border-red-900/30">
+                <TabsTrigger value="deposit" className="h-full data-[state=active]:bg-yellow-900/20 data-[state=active]:text-yellow-400 data-[state=active]:border-b-2 data-[state=active]:border-yellow-500 text-red-500/50 font-heading tracking-widest rounded-none transition-all text-xs">DEPOSIT</TabsTrigger>
+                <TabsTrigger value="buy" className="h-full data-[state=active]:bg-emerald-900/20 data-[state=active]:text-emerald-400 data-[state=active]:border-b-2 data-[state=active]:border-emerald-500 text-red-500/50 font-heading tracking-widest rounded-none transition-all text-xs">BUY</TabsTrigger>
+                <TabsTrigger value="sell" className="h-full data-[state=active]:bg-red-900/20 data-[state=active]:text-red-100 data-[state=active]:border-b-2 data-[state=active]:border-red-500 text-red-500/50 font-heading tracking-widest rounded-none transition-all text-xs">SELL</TabsTrigger>
               </TabsList>
+
+              {/* Deposit Tab */}
+              <TabsContent value="deposit" className="p-6 space-y-6 flex-1 overflow-y-auto">
+                <div className="space-y-4">
+                  <div className="bg-yellow-900/10 border border-yellow-900/30 rounded p-3 text-xs text-yellow-300">
+                    Deposit GAS or PFORK tokens to start trading on the DEX
+                  </div>
+
+                  {/* Deposit GAS */}
+                  <div className="space-y-2">
+                    <label className="text-xs text-red-400/70 uppercase font-bold flex items-center gap-2">
+                      <Droplet className="w-3 h-3" /> Deposit GAS
+                    </label>
+                    <div className="relative">
+                      <Input 
+                        type="number" 
+                        placeholder="0.00"
+                        className="bg-black/50 border-red-900/50 text-right pr-16 text-lg font-mono focus-visible:ring-red-500 focus-visible:border-red-500 h-12"
+                        value={depositGasAmount}
+                        onChange={(e) => setDepositGasAmount(e.target.value)}
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-red-500 text-sm font-bold">GAS</span>
+                    </div>
+                    <Button 
+                      onClick={handleDepositGas}
+                      disabled={depositLoading || !depositGasAmount}
+                      className="w-full bg-yellow-900/30 hover:bg-yellow-900/50 text-yellow-400 border border-yellow-900/50 font-mono text-sm"
+                    >
+                      {depositLoading ? "Processing..." : "Deposit GAS"}
+                    </Button>
+                  </div>
+
+                  {/* Divider */}
+                  <div className="py-2 border-t border-red-900/20" />
+
+                  {/* Deposit PFORK */}
+                  <div className="space-y-2">
+                    <label className="text-xs text-red-400/70 uppercase font-bold flex items-center gap-2">
+                      <Zap className="w-3 h-3" /> Deposit PFORK
+                    </label>
+                    <div className="relative">
+                      <Input 
+                        type="number" 
+                        placeholder="0.00"
+                        className="bg-black/50 border-red-900/50 text-right pr-16 text-lg font-mono focus-visible:ring-red-500 focus-visible:border-red-500 h-12"
+                        value={depositPforkAmount}
+                        onChange={(e) => setDepositPforkAmount(e.target.value)}
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-red-500 text-sm font-bold">PFORK</span>
+                    </div>
+                    <Button 
+                      onClick={handleDepositPfork}
+                      disabled={depositLoading || !depositPforkAmount}
+                      className="w-full bg-red-900/30 hover:bg-red-900/50 text-red-400 border border-red-900/50 font-mono text-sm"
+                    >
+                      {depositLoading ? "Processing..." : "Deposit PFORK"}
+                    </Button>
+                  </div>
+
+                  {/* Info */}
+                  <div className="pt-4 text-[10px] text-red-500/60 space-y-1">
+                    <div>Current GAS Balance: <span className="text-green-400">{parseFloat(gasBalance).toFixed(4)}</span></div>
+                    <div>Current PFORK Balance: <span className="text-green-400">{parseFloat(pforkBalance).toFixed(4)}</span></div>
+                  </div>
+                </div>
+              </TabsContent>
               
-              <div className="p-6 space-y-6 flex-1">
+              {/* Buy/Sell Tab Contents */}
+              <TabsContent value="buy" className="p-6 space-y-6 flex-1">
                 <div className="flex justify-between items-center bg-red-900/10 p-2 rounded border border-red-900/20">
                    <span className="text-xs text-red-400/70 uppercase tracking-wider">Order Type</span>
                    <div className="flex gap-2 text-xs font-bold text-red-400">
@@ -555,7 +684,35 @@ export default function Dex() {
                   <ShieldAlert className="w-3 h-3" />
                   <span>Protected by Anti-MEV Technology v2.0</span>
                 </div>
-              </div>
+              </TabsContent>
+
+              <TabsContent value="sell" className="p-6 space-y-6 flex-1">
+                <div className="space-y-4">
+                  <div className="space-y-2 group">
+                    <div className="flex justify-between text-[10px] text-red-400/70 uppercase font-bold">
+                      <span>Sell</span>
+                      <span>Bal: {parseFloat(pforkBalance).toFixed(2)} PFORK</span>
+                    </div>
+                    <div className="relative">
+                      <Input 
+                        type="number" 
+                        placeholder="0.00"
+                        className="bg-black/50 border-red-900/50 text-right pr-16 text-xl font-mono focus-visible:ring-red-500 focus-visible:border-red-500 h-12 transition-all group-hover:border-red-700"
+                        value={porkAmount}
+                        onChange={(e) => setPorkAmount(e.target.value)}
+                      />
+                      <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
+                         <div className="w-px h-4 bg-red-900/50"></div>
+                         <span className="text-red-500 text-sm font-bold">PFORK</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <Button className="w-full bg-gradient-to-r from-red-700 to-red-600 hover:from-red-600 hover:to-red-500 text-white font-heading text-xl tracking-[0.2em] py-8 shadow-[0_0_20px_rgba(220,38,38,0.4)] hover:shadow-[0_0_30px_rgba(220,38,38,0.6)] transition-all border border-red-500/20 group relative overflow-hidden">
+                    <span className="relative z-10">PLACE SELL</span>
+                  </Button>
+                </div>
+              </TabsContent>
             </Tabs>
           </Card>
         </div>
