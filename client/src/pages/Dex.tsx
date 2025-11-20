@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowRightLeft, TrendingUp, History, Wallet, AlertTriangle, Radio, BookOpen, ShieldAlert, ChevronUp, ChevronDown, Zap } from "lucide-react";
+import { ArrowRightLeft, TrendingUp, History, Wallet, AlertTriangle, Radio, BookOpen, ShieldAlert, ChevronUp, ChevronDown, Zap, Settings } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,8 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { toast } from "@/hooks/use-toast";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import TokenManager from "./TokenManager";
 
 // Mock Data
 const ORDER_BOOK = {
@@ -162,6 +164,22 @@ export default function Dex() {
               </DialogHeader>
             </DialogContent>
           </Dialog>
+
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button variant="ghost" className="text-red-400 hover:text-red-200 hover:bg-red-900/20 hidden md:flex gap-2">
+                <Settings className="w-4 h-4" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="right" className="bg-black border-red-900/50 text-red-50 w-full md:w-[600px]">
+              <SheetHeader>
+                <SheetTitle className="font-heading text-2xl text-red-600 tracking-widest uppercase">Token Management</SheetTitle>
+              </SheetHeader>
+              <div className="mt-6">
+                <TokenManager />
+              </div>
+            </SheetContent>
+          </Sheet>
 
           <div className="hidden md:flex flex-col items-end text-xs text-red-400/60 font-mono">
             <div className="flex items-center gap-2">
