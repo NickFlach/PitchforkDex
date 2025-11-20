@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import TokenManager from "./TokenManager";
 import { DEX_CONTRACT_ADDRESS, EXPLORER_URL } from "@/config";
+import { useWeb3 } from "@/contexts/Web3Context";
 
 // Mock Data
 const ORDER_BOOK = {
@@ -86,8 +87,7 @@ const NEWS_TICKER = [
 
 export default function Dex() {
   const [, setLocation] = useLocation();
-  const [isConnected, setIsConnected] = useState(false);
-  const [isConnecting, setIsConnecting] = useState(false);
+  const { address, isConnected, isConnecting, connect, disconnect } = useWeb3();
   const [porkAmount, setPorkAmount] = useState("");
   const [gasAmount, setGasAmount] = useState("");
   const [tickerIndex, setTickerIndex] = useState(0);
@@ -98,10 +98,12 @@ export default function Dex() {
   const [isPrivateOrder, setIsPrivateOrder] = useState(false);
   const [privateTakerAddress, setPrivateTakerAddress] = useState("");
 
-  // Auto-connect simulation
+  // Auto-connect on mount
   useEffect(() => {
-    const timer = setTimeout(() => handleConnect(), 1000);
-    return () => clearTimeout(timer);
+    if (!isConnected && !isConnecting) {
+      const timer = setTimeout(() => handleConnect(), 1000);
+      return () => clearTimeout(timer);
+    }
   }, []);
 
   // Ticker animation
@@ -112,22 +114,27 @@ export default function Dex() {
     return () => clearInterval(interval);
   }, []);
 
-  const handleConnect = () => {
-    setIsConnecting(true);
-    setTimeout(() => {
-      setIsConnected(true);
-      setIsConnecting(false);
+  const handleConnect = async () => {
+    try {
+      await connect();
       setShowDisconnect(false);
       toast({
         title: "Connected to NEO X",
-        description: "RPC Endpoint: mainnet-5.rpc.banelabs.org",
+        description: "Wallet connected successfully",
         className: "bg-black border-red-900 text-red-500 font-mono"
       });
-    }, 1500);
+    } catch (error: any) {
+      toast({
+        title: "Connection Failed",
+        description: error.message || "Failed to connect wallet",
+        variant: "destructive",
+        className: "bg-black border-red-900 text-red-500 font-mono"
+      });
+    }
   };
 
   const handleDisconnect = () => {
-    setIsConnected(false);
+    disconnect();
     setShowDisconnect(false);
     setPorkAmount("");
     setGasAmount("");
@@ -223,10 +230,10 @@ export default function Dex() {
             >
               {isConnecting ? (
                 <span className="animate-pulse">CONNECTING...</span>
-              ) : isConnected ? (
+              ) : isConnected && address ? (
                 <div className="flex items-center gap-2">
                   <div className="w-2 h-2 bg-green-500 rounded-full shadow-[0_0_10px_#22c55e]" />
-                  {DEX_CONTRACT_ADDRESS.slice(0, 6)}...{DEX_CONTRACT_ADDRESS.slice(-4)}
+                  {address.slice(0, 6)}...{address.slice(-4)}
                 </div>
               ) : (
                 <div className="flex items-center gap-2">
