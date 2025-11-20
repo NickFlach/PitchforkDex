@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowRightLeft, TrendingUp, History, Wallet, AlertTriangle } from "lucide-react";
+import { ArrowRightLeft, TrendingUp, History, Wallet, AlertTriangle, Radio, BookOpen, ShieldAlert, ChevronUp, ChevronDown, Zap } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { toast } from "@/hooks/use-toast";
+import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 
 // Mock Data
 const ORDER_BOOK = {
@@ -32,23 +34,43 @@ const RECENT_TRADES = [
   { price: 0.0041, amount: 150, time: "12:44:20", type: "buy" },
 ];
 
+const CHART_DATA = Array.from({ length: 50 }, (_, i) => ({
+  time: i,
+  value: 0.0035 + Math.random() * 0.001 + (i * 0.00005) // Upward volatile trend
+}));
+
+const NEWS_TICKER = [
+  "NEO X MAINNET STABLE",
+  "BLOCK 8,942,112 VALIDATED",
+  "ANTI-MEV SHIELD ACTIVE",
+  "JUSTICE IS DECENTRALIZED",
+  "PFORK LIQUIDITY RISING",
+  "THE REVOLUTION WILL BE TOKENIZED"
+];
+
 export default function Dex() {
   const [isConnected, setIsConnected] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
   const [porkAmount, setPorkAmount] = useState("");
   const [gasAmount, setGasAmount] = useState("");
+  const [tickerIndex, setTickerIndex] = useState(0);
 
-  // Simulate auto-connect on mount as requested
+  // Auto-connect simulation
   useEffect(() => {
-    const timer = setTimeout(() => {
-      handleConnect();
-    }, 1000);
+    const timer = setTimeout(() => handleConnect(), 1000);
     return () => clearTimeout(timer);
+  }, []);
+
+  // Ticker animation
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setTickerIndex((prev) => (prev + 1) % NEWS_TICKER.length);
+    }, 3000);
+    return () => clearInterval(interval);
   }, []);
 
   const handleConnect = () => {
     setIsConnecting(true);
-    // Simulate RPC connection delay
     setTimeout(() => {
       setIsConnected(true);
       setIsConnecting(false);
@@ -61,25 +83,70 @@ export default function Dex() {
   };
 
   return (
-    <div className="min-h-screen bg-black text-red-50 font-mono p-4 md:p-6 crt-grid">
+    <div className="min-h-screen bg-black text-red-50 font-mono flex flex-col crt-grid overflow-hidden relative">
+       {/* Scanlines Overlay */}
+      <div className="absolute inset-0 pointer-events-none scanlines opacity-30 z-50" />
+      
       {/* Header */}
-      <header className="flex justify-between items-center mb-8 border-b border-red-900/30 pb-4">
-        <div className="flex items-center space-x-4">
-          <h1 className="text-3xl font-heading text-red-600 tracking-tighter">PFORK<span className="text-white">DEX</span></h1>
-          <span className="hidden md:inline-block px-2 py-1 text-xs bg-red-900/20 text-red-400 border border-red-900 rounded">NEO X Mainnet</span>
+      <header className="flex justify-between items-center p-4 md:p-6 border-b border-red-900/30 relative z-40 bg-black/80 backdrop-blur">
+        <div className="flex items-center space-x-4 group cursor-pointer">
+          <div className="relative">
+            <h1 className="text-3xl font-heading text-red-600 tracking-tighter group-hover:text-red-500 transition-colors glitch-hover">
+              PFORK<span className="text-white">DEX</span>
+            </h1>
+            <div className="absolute -bottom-1 left-0 w-full h-0.5 bg-red-600 scale-x-0 group-hover:scale-x-100 transition-transform duration-500" />
+          </div>
+          <span className="hidden md:inline-block px-2 py-1 text-xs bg-red-900/20 text-red-400 border border-red-900 rounded font-bold animate-pulse">
+            LIVE
+          </span>
         </div>
+        
         <div className="flex items-center space-x-4">
-          <div className="hidden md:flex flex-col items-end text-xs text-red-400/60">
-            <span>RPC: mainnet-5.rpc.banelabs.org</span>
-            <span>GAS: $4.20</span>
+           <Dialog>
+            <DialogTrigger asChild>
+              <Button variant="ghost" className="text-red-400 hover:text-red-200 hover:bg-red-900/20 hidden md:flex gap-2">
+                <BookOpen className="w-4 h-4" /> Manifesto
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="bg-black border-red-600 text-red-50 max-w-2xl">
+              <DialogHeader>
+                <DialogTitle className="font-heading text-3xl text-red-600 tracking-widest uppercase border-b border-red-900 pb-4">The Pitchfork Protocol</DialogTitle>
+                <DialogDescription className="text-red-200/80 font-mono space-y-4 pt-4 text-md leading-relaxed">
+                  <p>
+                    In a world where truth is manufactured and value is extracted by the few, PFORK stands as a symbol of the many.
+                  </p>
+                  <p>
+                    This Decentralized Exchange is not just a tool; it is a weapon of financial sovereignty. 
+                    Built on NEO X, secured by code, and driven by the community.
+                  </p>
+                  <ul className="list-disc pl-6 space-y-2 text-red-400">
+                    <li>Immutable Justice</li>
+                    <li>Censorship Resistance</li>
+                    <li>Anti-MEV Protection</li>
+                    <li>Fair Launch Principles</li>
+                  </ul>
+                  <div className="pt-6 text-center font-bold text-red-600 uppercase tracking-widest animate-pulse">
+                    Engage. Trade. Revolt.
+                  </div>
+                </DialogDescription>
+              </DialogHeader>
+            </DialogContent>
+          </Dialog>
+
+          <div className="hidden md:flex flex-col items-end text-xs text-red-400/60 font-mono">
+            <div className="flex items-center gap-2">
+              <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-ping" />
+              RPC: mainnet-5.rpc.banelabs.org
+            </div>
+            <span>GAS: $4.20 <span className="text-green-500">(+2.4%)</span></span>
           </div>
           <Button 
             onClick={isConnected ? undefined : handleConnect}
             variant="outline" 
-            className={`border-red-600 text-red-500 hover:bg-red-900/20 hover:text-red-400 min-w-[160px] ${isConnected ? "bg-red-900/10" : ""}`}
+            className={`border-red-600 text-red-500 hover:bg-red-900/20 hover:text-red-400 min-w-[160px] font-heading tracking-wider transition-all duration-300 ${isConnected ? "bg-red-900/10 border-green-900/50 text-green-500 shadow-[0_0_10px_rgba(34,197,94,0.1)]" : "shadow-[0_0_10px_rgba(220,38,38,0.2)]"}`}
           >
             {isConnecting ? (
-              <span className="animate-pulse">Connecting...</span>
+              <span className="animate-pulse">CONNECTING...</span>
             ) : isConnected ? (
               <div className="flex items-center gap-2">
                 <div className="w-2 h-2 bg-green-500 rounded-full shadow-[0_0_10px_#22c55e]" />
@@ -88,170 +155,294 @@ export default function Dex() {
             ) : (
               <div className="flex items-center gap-2">
                 <Wallet className="w-4 h-4" />
-                Connect Wallet
+                CONNECT
               </div>
             )}
           </Button>
         </div>
       </header>
 
-      <main className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 p-4 md:p-6 relative z-10">
         
         {/* Left Column: Order Book */}
-        <div className="lg:col-span-3 space-y-1">
-          <Card className="bg-black/50 border-red-900/30 p-4 h-full backdrop-blur-sm">
-            <h3 className="text-red-500 font-bold mb-4 flex items-center gap-2">
-              <TrendingUp className="w-4 h-4" /> Order Book
-            </h3>
+        <div className="lg:col-span-3 space-y-1 flex flex-col h-full">
+          <Card className="bg-black/60 border-red-900/30 flex-1 backdrop-blur-sm flex flex-col overflow-hidden">
+            <div className="p-3 border-b border-red-900/20 bg-red-950/10 flex justify-between items-center">
+               <h3 className="text-red-500 font-bold flex items-center gap-2 text-sm uppercase tracking-wider">
+                <TrendingUp className="w-4 h-4" /> Order Book
+              </h3>
+              <div className="text-[10px] text-red-500/50 font-mono">PFORK/GAS</div>
+            </div>
             
-            <div className="grid grid-cols-3 text-xs text-red-400/50 mb-2 border-b border-red-900/20 pb-1">
-              <span>Price (GAS)</span>
-              <span className="text-right">Size (PFORK)</span>
+            <div className="grid grid-cols-3 text-[10px] uppercase text-red-500/50 p-2 border-b border-red-900/10">
+              <span>Price</span>
+              <span className="text-right">Size</span>
               <span className="text-right">Total</span>
             </div>
 
-            {/* Asks (Sells) - Red */}
-            <div className="space-y-1 mb-4">
-              {ORDER_BOOK.asks.slice().reverse().map((ask, i) => (
-                <div key={i} className="grid grid-cols-3 text-xs hover:bg-red-900/10 cursor-pointer p-0.5">
-                  <span className="text-red-400">{ask.price.toFixed(4)}</span>
-                  <span className="text-right text-red-200/70">{ask.amount.toLocaleString()}</span>
-                  <span className="text-right text-red-200/40">{ask.total.toFixed(2)}</span>
-                </div>
-              ))}
-            </div>
+            <div className="flex-1 overflow-y-auto scrollbar-hide p-2 space-y-0.5">
+              {/* Asks (Sells) */}
+              <div className="flex flex-col-reverse">
+                {ORDER_BOOK.asks.map((ask, i) => (
+                   <div key={`ask-${i}`} className="grid grid-cols-3 text-xs hover:bg-red-900/20 cursor-pointer relative group">
+                    <div className="absolute right-0 top-0 bottom-0 bg-red-900/10 z-0 transition-all duration-500" style={{ width: `${Math.random() * 60}%` }} />
+                    <span className="text-red-400 relative z-10 font-mono pl-1 group-hover:text-red-300">{ask.price.toFixed(4)}</span>
+                    <span className="text-right text-red-200/50 relative z-10 group-hover:text-red-200">{ask.amount.toLocaleString()}</span>
+                    <span className="text-right text-red-200/30 relative z-10 pr-1">{ask.total.toFixed(2)}</span>
+                  </div>
+                ))}
+              </div>
 
-            <div className="py-2 border-y border-red-900/20 flex justify-between items-center text-lg font-bold text-red-500 my-2">
-              <span>0.0040 GAS</span>
-              <span className="text-xs font-normal text-red-400/50">≈ $0.0168</span>
-            </div>
-
-            {/* Bids (Buys) - Green (but styled to fit theme, maybe teal or just brighter white/red?) Let's go with standard Green for financial clarity but muted */}
-            <div className="space-y-1">
-              {ORDER_BOOK.bids.map((bid, i) => (
-                <div key={i} className="grid grid-cols-3 text-xs hover:bg-green-900/10 cursor-pointer p-0.5">
-                  <span className="text-emerald-500">{bid.price.toFixed(4)}</span>
-                  <span className="text-right text-red-200/70">{bid.amount.toLocaleString()}</span>
-                  <span className="text-right text-red-200/40">{bid.total.toFixed(2)}</span>
+              <div className="py-3 border-y border-red-900/20 flex flex-col justify-center items-center my-2 bg-red-950/5">
+                <div className="text-xl font-bold text-red-500 flex items-center gap-2">
+                   0.0040 GAS <ChevronUp className="w-4 h-4 text-green-500" />
                 </div>
-              ))}
+                <span className="text-xs font-normal text-red-400/50">≈ $0.0168</span>
+              </div>
+
+              {/* Bids (Buys) */}
+              <div>
+                {ORDER_BOOK.bids.map((bid, i) => (
+                  <div key={`bid-${i}`} className="grid grid-cols-3 text-xs hover:bg-green-900/10 cursor-pointer relative group">
+                    <div className="absolute right-0 top-0 bottom-0 bg-green-900/5 z-0 transition-all duration-500" style={{ width: `${Math.random() * 60}%` }} />
+                    <span className="text-emerald-500 relative z-10 font-mono pl-1 group-hover:text-emerald-400">{bid.price.toFixed(4)}</span>
+                    <span className="text-right text-red-200/50 relative z-10 group-hover:text-red-200">{bid.amount.toLocaleString()}</span>
+                    <span className="text-right text-red-200/30 relative z-10 pr-1">{bid.total.toFixed(2)}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           </Card>
         </div>
 
-        {/* Center Column: Chart (Placeholder) & Recent Trades */}
+        {/* Center Column: Chart & Recent Trades */}
         <div className="lg:col-span-6 flex flex-col gap-6">
-          {/* Chart Placeholder */}
-          <Card className="bg-black/50 border-red-900/30 p-4 flex-1 min-h-[400px] relative overflow-hidden group">
-             <div className="absolute inset-0 flex items-center justify-center text-red-900/20 font-heading text-6xl select-none">
-                PFORK / GAS
+          {/* Chart */}
+          <Card className="bg-black/60 border-red-900/30 flex-1 min-h-[450px] relative overflow-hidden flex flex-col backdrop-blur-sm">
+             {/* Chart Header */}
+             <div className="p-4 border-b border-red-900/20 flex justify-between items-center bg-red-950/10">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded bg-red-900/20 flex items-center justify-center text-red-500 font-bold text-xs border border-red-900/50">PF</div>
+                  <div>
+                    <div className="text-sm font-bold text-red-100">PFORK / GAS</div>
+                    <div className="text-[10px] text-red-400">Vol: 1.2M GAS</div>
+                  </div>
+                </div>
+                <div className="flex gap-1 bg-black/40 p-1 rounded border border-red-900/30">
+                   {['1H', '4H', '1D', '1W'].map((tf) => (
+                     <button key={tf} className="px-3 py-1 text-xs rounded hover:bg-red-900/40 text-red-500/70 hover:text-red-200 transition-colors focus:bg-red-900/60 focus:text-red-100">
+                       {tf}
+                     </button>
+                   ))}
+                </div>
              </div>
-             <div className="absolute top-4 left-4 z-10 flex gap-4 text-xs">
-               <span className="text-red-500 font-bold">1H</span>
-               <span className="text-red-500/50 hover:text-red-500 cursor-pointer">4H</span>
-               <span className="text-red-500/50 hover:text-red-500 cursor-pointer">1D</span>
-               <span className="text-red-500/50 hover:text-red-500 cursor-pointer">1W</span>
+
+             {/* Actual Recharts Graph */}
+             <div className="flex-1 w-full h-full p-2">
+               <ResponsiveContainer width="100%" height="100%">
+                 <AreaChart data={CHART_DATA}>
+                   <defs>
+                     <linearGradient id="colorVal" x1="0" y1="0" x2="0" y2="1">
+                       <stop offset="5%" stopColor="#ef4444" stopOpacity={0.3}/>
+                       <stop offset="95%" stopColor="#ef4444" stopOpacity={0}/>
+                     </linearGradient>
+                   </defs>
+                   <XAxis dataKey="time" hide />
+                   <YAxis domain={['auto', 'auto']} hide />
+                   <Tooltip 
+                      contentStyle={{ backgroundColor: '#000', borderColor: '#450a0a', color: '#fca5a5' }}
+                      itemStyle={{ color: '#ef4444' }}
+                      labelStyle={{ display: 'none' }}
+                      formatter={(value: number) => [value.toFixed(5), 'Price']}
+                   />
+                   <ReferenceLine y={0.0040} stroke="#22c55e" strokeDasharray="3 3" opacity={0.5} />
+                   <Area 
+                      type="monotone" 
+                      dataKey="value" 
+                      stroke="#ef4444" 
+                      strokeWidth={2}
+                      fillOpacity={1} 
+                      fill="url(#colorVal)" 
+                      animationDuration={2000}
+                   />
+                 </AreaChart>
+               </ResponsiveContainer>
              </div>
-             {/* Simulated Chart Lines */}
-             <svg className="w-full h-full absolute inset-0 pointer-events-none opacity-50" preserveAspectRatio="none">
-               <path d="M0,300 Q100,250 200,280 T400,200 T600,220 T800,150 T1000,100" fill="none" stroke="#ef4444" strokeWidth="2" />
-               <path d="M0,300 L1000,300 L1000,100 L0,100 Z" fill="url(#gradient)" opacity="0.1" />
-               <defs>
-                 <linearGradient id="gradient" x1="0%" y1="0%" x2="0%" y2="100%">
-                   <stop offset="0%" stopColor="#ef4444" />
-                   <stop offset="100%" stopColor="transparent" />
-                 </linearGradient>
-               </defs>
-             </svg>
           </Card>
 
           {/* Recent Trades */}
-          <Card className="bg-black/50 border-red-900/30 p-4 h-48">
-             <h3 className="text-red-500 font-bold mb-4 flex items-center gap-2">
-              <History className="w-4 h-4" /> Recent Trades
-            </h3>
-            <div className="grid grid-cols-4 text-xs text-red-400/50 mb-2 border-b border-red-900/20 pb-1">
-              <span>Price (GAS)</span>
+          <Card className="bg-black/60 border-red-900/30 h-56 flex flex-col backdrop-blur-sm">
+             <div className="p-3 border-b border-red-900/20 bg-red-950/10 flex justify-between items-center">
+               <h3 className="text-red-500 font-bold flex items-center gap-2 text-sm uppercase tracking-wider">
+                <History className="w-4 h-4" /> Market Trades
+              </h3>
+            </div>
+            
+            <div className="grid grid-cols-4 text-[10px] uppercase text-red-500/50 p-2 border-b border-red-900/10">
+              <span>Price</span>
               <span className="text-right">Amount</span>
               <span className="text-right">Time</span>
-              <span className="text-right">Type</span>
+              <span className="text-right">Side</span>
             </div>
-            <div className="space-y-1">
+            
+            <div className="overflow-y-auto flex-1 p-2 space-y-0.5 scrollbar-hide">
               {RECENT_TRADES.map((trade, i) => (
-                <div key={i} className="grid grid-cols-4 text-xs hover:bg-red-900/10 p-0.5">
-                  <span className={trade.type === 'buy' ? "text-emerald-500" : "text-red-400"}>{trade.price.toFixed(4)}</span>
-                  <span className="text-right text-red-200/70">{trade.amount.toLocaleString()}</span>
+                <div key={i} className="grid grid-cols-4 text-xs hover:bg-red-900/10 p-1 border-b border-red-900/5 last:border-0">
+                  <span className={`font-mono ${trade.type === 'buy' ? "text-emerald-500" : "text-red-400"}`}>{trade.price.toFixed(4)}</span>
+                  <span className="text-right text-red-200/70 font-mono">{trade.amount.toLocaleString()}</span>
                   <span className="text-right text-red-200/40">{trade.time}</span>
-                  <span className={`text-right uppercase ${trade.type === 'buy' ? "text-emerald-500" : "text-red-400"}`}>{trade.type}</span>
+                  <span className={`text-right uppercase text-[10px] font-bold ${trade.type === 'buy' ? "text-emerald-500" : "text-red-400"}`}>{trade.type}</span>
                 </div>
               ))}
+               {/* Fake extra rows for density */}
+               {Array.from({length: 5}).map((_, i) => (
+                  <div key={`fake-${i}`} className="grid grid-cols-4 text-xs opacity-40 grayscale hover:grayscale-0 hover:opacity-100 p-1">
+                    <span className="text-emerald-500 font-mono">0.00{40 + i}</span>
+                    <span className="text-right text-red-200/70 font-mono">{(100 * i + 50).toLocaleString()}</span>
+                    <span className="text-right text-red-200/40">12:4{3-i}:00</span>
+                    <span className="text-right uppercase text-[10px] font-bold text-emerald-500">BUY</span>
+                  </div>
+               ))}
             </div>
           </Card>
         </div>
 
         {/* Right Column: Trade Form */}
-        <div className="lg:col-span-3">
-          <Card className="bg-black/80 border-red-600/50 p-6 h-full shadow-[0_0_30px_rgba(220,38,38,0.1)] backdrop-blur-md relative overflow-hidden">
+        <div className="lg:col-span-3 flex flex-col h-full">
+          <Card className="bg-black/80 border-red-600/50 p-0 h-full shadow-[0_0_30px_rgba(220,38,38,0.1)] backdrop-blur-md relative overflow-hidden flex flex-col">
             {/* Decor */}
-            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-red-600 to-transparent" />
+            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-red-600 to-transparent z-20" />
             
-            <Tabs defaultValue="buy" className="w-full">
-              <TabsList className="grid w-full grid-cols-2 bg-red-900/20 mb-6">
-                <TabsTrigger value="buy" className="data-[state=active]:bg-emerald-900/40 data-[state=active]:text-emerald-400 text-red-400">BUY</TabsTrigger>
-                <TabsTrigger value="sell" className="data-[state=active]:bg-red-900/60 data-[state=active]:text-red-100 text-red-400">SELL</TabsTrigger>
+            <Tabs defaultValue="buy" className="w-full flex-1 flex flex-col">
+              <TabsList className="grid w-full grid-cols-2 bg-red-950/30 p-1 h-14 rounded-none border-b border-red-900/30">
+                <TabsTrigger value="buy" className="h-full data-[state=active]:bg-emerald-900/20 data-[state=active]:text-emerald-400 data-[state=active]:border-b-2 data-[state=active]:border-emerald-500 text-red-500/50 font-heading tracking-widest rounded-none transition-all">BUY</TabsTrigger>
+                <TabsTrigger value="sell" className="h-full data-[state=active]:bg-red-900/20 data-[state=active]:text-red-100 data-[state=active]:border-b-2 data-[state=active]:border-red-500 text-red-500/50 font-heading tracking-widest rounded-none transition-all">SELL</TabsTrigger>
               </TabsList>
               
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <div className="flex justify-between text-xs text-red-400">
-                    <span>Available</span>
-                    <span>0.0000 GAS</span>
+              <div className="p-6 space-y-6 flex-1">
+                <div className="flex justify-between items-center bg-red-900/10 p-2 rounded border border-red-900/20">
+                   <span className="text-xs text-red-400/70 uppercase tracking-wider">Order Type</span>
+                   <div className="flex gap-2 text-xs font-bold text-red-400">
+                      <span className="text-red-100 underline decoration-red-500 underline-offset-4">LIMIT</span>
+                      <span className="opacity-50">MARKET</span>
+                   </div>
+                </div>
+
+                <div className="space-y-4">
+                  <div className="space-y-2 group">
+                    <div className="flex justify-between text-[10px] text-red-400/70 uppercase font-bold">
+                      <span>Pay with</span>
+                      <span>Bal: 0.00 GAS</span>
+                    </div>
+                    <div className="relative">
+                      <Input 
+                        type="number" 
+                        placeholder="0.00"
+                        className="bg-black/50 border-red-900/50 text-right pr-16 text-xl font-mono focus-visible:ring-red-500 focus-visible:border-red-500 h-12 transition-all group-hover:border-red-700"
+                        value={gasAmount}
+                        onChange={(e) => setGasAmount(e.target.value)}
+                      />
+                      <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
+                         <div className="w-px h-4 bg-red-900/50"></div>
+                         <span className="text-red-500 text-sm font-bold">GAS</span>
+                      </div>
+                    </div>
                   </div>
-                  <div className="relative">
-                    <Input 
-                      type="number" 
-                      placeholder="0.00"
-                      className="bg-black border-red-900 text-right pr-16 text-lg font-mono focus-visible:ring-red-500"
-                      value={gasAmount}
-                      onChange={(e) => setGasAmount(e.target.value)}
-                    />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-red-500 text-sm font-bold">GAS</span>
+
+                  <div className="flex justify-center relative py-2">
+                    <div className="absolute inset-0 flex items-center">
+                       <div className="w-full border-t border-red-900/20"></div>
+                    </div>
+                    <div className="relative bg-black p-2 rounded-full border border-red-900/30 text-red-500 cursor-pointer hover:bg-red-900/20 hover:scale-110 transition-all">
+                       <ArrowRightLeft className="w-4 h-4 rotate-90" />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 group">
+                    <div className="flex justify-between text-[10px] text-red-400/70 uppercase font-bold">
+                      <span>Receive</span>
+                      <span>Bal: 0.00 PFORK</span>
+                    </div>
+                    <div className="relative">
+                      <Input 
+                        type="number" 
+                        placeholder="0.00"
+                        className="bg-black/50 border-red-900/50 text-right pr-16 text-xl font-mono focus-visible:ring-red-500 focus-visible:border-red-500 h-12 transition-all group-hover:border-red-700"
+                        value={porkAmount}
+                        onChange={(e) => setPorkAmount(e.target.value)}
+                      />
+                      <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
+                         <div className="w-px h-4 bg-red-900/50"></div>
+                         <span className="text-red-500 text-sm font-bold">PFORK</span>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
-                <div className="flex justify-center text-red-500">
-                  <ArrowRightLeft className="w-5 h-5 rotate-90" />
-                </div>
-
-                <div className="space-y-2">
-                  <div className="relative">
-                    <Input 
-                      type="number" 
-                      placeholder="0.00"
-                      className="bg-black border-red-900 text-right pr-16 text-lg font-mono focus-visible:ring-red-500"
-                      value={porkAmount}
-                      onChange={(e) => setPorkAmount(e.target.value)}
-                    />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-red-500 text-sm font-bold">PFORK</span>
-                  </div>
-                </div>
-
-                <div className="pt-4">
-                  <Button className="w-full bg-red-600 hover:bg-red-500 text-white font-heading text-lg tracking-widest py-6 shadow-[0_0_20px_rgba(220,38,38,0.4)] hover:shadow-[0_0_30px_rgba(220,38,38,0.6)] transition-all">
-                    PLACE ORDER
+                <div className="pt-6">
+                  <Button className="w-full bg-gradient-to-r from-red-700 to-red-600 hover:from-red-600 hover:to-red-500 text-white font-heading text-xl tracking-[0.2em] py-8 shadow-[0_0_20px_rgba(220,38,38,0.4)] hover:shadow-[0_0_30px_rgba(220,38,38,0.6)] transition-all border border-red-500/20 group relative overflow-hidden">
+                    <span className="relative z-10">ENGAGE ORDER</span>
+                    <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 mix-blend-overlay" />
+                    <div className="absolute top-0 -left-full w-full h-full bg-gradient-to-r from-transparent via-white/20 to-transparent transform -skew-x-12 group-hover:animate-shimmer" />
                   </Button>
                 </div>
 
-                <div className="pt-4 text-xs text-center text-red-500/40 flex items-center justify-center gap-2">
-                  <AlertTriangle className="w-3 h-3" />
-                  <span>Protected by Anti-MEV Technology</span>
+                <div className="pt-2 text-[10px] text-center text-red-500/40 flex items-center justify-center gap-2 bg-red-950/10 p-2 rounded border border-red-900/10">
+                  <ShieldAlert className="w-3 h-3" />
+                  <span>Protected by Anti-MEV Technology v2.0</span>
                 </div>
               </div>
             </Tabs>
           </Card>
         </div>
-
       </main>
+
+      {/* News Ticker Footer */}
+      <div className="h-8 bg-red-950/30 border-t border-red-900/30 relative overflow-hidden flex items-center">
+         <div className="absolute left-0 bg-red-900/80 px-3 py-1 text-[10px] font-bold text-white z-20 uppercase tracking-widest flex items-center gap-2">
+            <Radio className="w-3 h-3 animate-pulse" /> Live Network
+         </div>
+         <div className="flex whitespace-nowrap animate-marquee pl-32">
+            {NEWS_TICKER.map((item, i) => (
+              <div key={i} className="flex items-center mx-8 text-xs text-red-400/80 font-mono">
+                <Zap className="w-3 h-3 mr-2 text-yellow-500" />
+                {item}
+              </div>
+            ))}
+             {/* Duplicate for smooth loop */}
+             {NEWS_TICKER.map((item, i) => (
+              <div key={`dup-${i}`} className="flex items-center mx-8 text-xs text-red-400/80 font-mono">
+                <Zap className="w-3 h-3 mr-2 text-yellow-500" />
+                {item}
+              </div>
+            ))}
+         </div>
+      </div>
+
+      <style>{`
+        .scrollbar-hide::-webkit-scrollbar {
+            display: none;
+        }
+        .scrollbar-hide {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        @keyframes shimmer {
+          100% {
+            left: 200%;
+          }
+        }
+        .animate-shimmer {
+          animation: shimmer 2s infinite linear;
+        }
+        @keyframes marquee {
+          0% { transform: translateX(0); }
+          100% { transform: translateX(-50%); }
+        }
+        .animate-marquee {
+          animation: marquee 20s linear infinite;
+        }
+      `}</style>
     </div>
   );
 }
