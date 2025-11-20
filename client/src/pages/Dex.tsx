@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useLocation } from "wouter";
 import { ArrowRightLeft, TrendingUp, History, Wallet, AlertTriangle, Radio, BookOpen, ShieldAlert, ChevronUp, ChevronDown, Zap, Settings } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -81,6 +82,7 @@ const NEWS_TICKER = [
 ];
 
 export default function Dex() {
+  const [, setLocation] = useLocation();
   const [isConnected, setIsConnected] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
   const [porkAmount, setPorkAmount] = useState("");
@@ -123,9 +125,12 @@ export default function Dex() {
     setGasAmount("");
     toast({
       title: "Wallet Disconnected",
-      description: "Your connection has been terminated",
+      description: "Exiting the revolution...",
       className: "bg-black border-red-900 text-red-200"
     });
+    setTimeout(() => {
+      setLocation("/");
+    }, 500);
   };
 
   return (
