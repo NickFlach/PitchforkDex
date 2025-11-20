@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLocation } from "wouter";
-import { ArrowRightLeft, TrendingUp, History, Wallet, AlertTriangle, Radio, BookOpen, ShieldAlert, ChevronUp, ChevronDown, Zap, Settings } from "lucide-react";
+import { ArrowRightLeft, TrendingUp, History, Wallet, AlertTriangle, Radio, BookOpen, ShieldAlert, ChevronUp, ChevronDown, Zap, Settings, Clock, Lock } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { toast } from "@/hooks/use-toast";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -15,48 +17,48 @@ import TokenManager from "./TokenManager";
 // Mock Data
 const ORDER_BOOK = {
   asks: [
-    { price: 0.0064, amount: 1200, total: 7.68 },
-    { price: 0.0063, amount: 2100, total: 13.23 },
-    { price: 0.0062, amount: 3300, total: 20.46 },
-    { price: 0.0061, amount: 1800, total: 10.98 },
-    { price: 0.0060, amount: 2900, total: 17.40 },
-    { price: 0.0059, amount: 4200, total: 24.78 },
-    { price: 0.0058, amount: 1500, total: 8.70 },
-    { price: 0.0057, amount: 3600, total: 20.52 },
-    { price: 0.0056, amount: 2800, total: 15.68 },
-    { price: 0.0055, amount: 5100, total: 28.05 },
-    { price: 0.0054, amount: 2200, total: 11.88 },
-    { price: 0.0053, amount: 4500, total: 23.85 },
-    { price: 0.0052, amount: 1900, total: 9.88 },
-    { price: 0.0051, amount: 3400, total: 17.34 },
-    { price: 0.0050, amount: 6200, total: 31.00 },
-    { price: 0.0049, amount: 2600, total: 12.74 },
-    { price: 0.0048, amount: 4100, total: 19.68 },
-    { price: 0.0047, amount: 3300, total: 15.51 },
-    { price: 0.0046, amount: 5800, total: 26.68 },
-    { price: 0.0045, amount: 12500, total: 56.25 },
+    { price: 0.0064, amount: 1200, total: 7.68, expiry: 0, private: false },
+    { price: 0.0063, amount: 2100, total: 13.23, expiry: 1735689600, private: false },
+    { price: 0.0062, amount: 3300, total: 20.46, expiry: 0, private: false },
+    { price: 0.0061, amount: 1800, total: 10.98, expiry: 0, private: true }, // RFQ example
+    { price: 0.0060, amount: 2900, total: 17.40, expiry: 0, private: false },
+    { price: 0.0059, amount: 4200, total: 24.78, expiry: 0, private: false },
+    { price: 0.0058, amount: 1500, total: 8.70, expiry: 1735689600, private: false },
+    { price: 0.0057, amount: 3600, total: 20.52, expiry: 0, private: false },
+    { price: 0.0056, amount: 2800, total: 15.68, expiry: 0, private: false },
+    { price: 0.0055, amount: 5100, total: 28.05, expiry: 0, private: false },
+    { price: 0.0054, amount: 2200, total: 11.88, expiry: 0, private: false },
+    { price: 0.0053, amount: 4500, total: 23.85, expiry: 0, private: false },
+    { price: 0.0052, amount: 1900, total: 9.88, expiry: 0, private: false },
+    { price: 0.0051, amount: 3400, total: 17.34, expiry: 0, private: false },
+    { price: 0.0050, amount: 6200, total: 31.00, expiry: 0, private: false },
+    { price: 0.0049, amount: 2600, total: 12.74, expiry: 0, private: false },
+    { price: 0.0048, amount: 4100, total: 19.68, expiry: 0, private: false },
+    { price: 0.0047, amount: 3300, total: 15.51, expiry: 0, private: false },
+    { price: 0.0046, amount: 5800, total: 26.68, expiry: 0, private: false },
+    { price: 0.0045, amount: 12500, total: 56.25, expiry: 0, private: false },
   ],
   bids: [
-    { price: 0.0039, amount: 4500, total: 17.55 },
-    { price: 0.0038, amount: 12000, total: 45.60 },
-    { price: 0.0037, amount: 6700, total: 24.79 },
-    { price: 0.0036, amount: 25000, total: 90.00 },
-    { price: 0.0035, amount: 3300, total: 11.55 },
-    { price: 0.0034, amount: 5200, total: 17.68 },
-    { price: 0.0033, amount: 2800, total: 9.24 },
-    { price: 0.0032, amount: 7100, total: 22.72 },
-    { price: 0.0031, amount: 3900, total: 12.09 },
-    { price: 0.0030, amount: 8400, total: 25.20 },
-    { price: 0.0029, amount: 4600, total: 13.34 },
-    { price: 0.0028, amount: 6500, total: 18.20 },
-    { price: 0.0027, amount: 5300, total: 14.31 },
-    { price: 0.0026, amount: 9200, total: 23.92 },
-    { price: 0.0025, amount: 3800, total: 9.50 },
-    { price: 0.0024, amount: 7200, total: 17.28 },
-    { price: 0.0023, amount: 4400, total: 10.12 },
-    { price: 0.0022, amount: 8800, total: 19.36 },
-    { price: 0.0021, amount: 6100, total: 12.81 },
-    { price: 0.0020, amount: 15000, total: 30.00 },
+    { price: 0.0039, amount: 4500, total: 17.55, expiry: 0, private: false },
+    { price: 0.0038, amount: 12000, total: 45.60, expiry: 0, private: false },
+    { price: 0.0037, amount: 6700, total: 24.79, expiry: 1735689600, private: false },
+    { price: 0.0036, amount: 25000, total: 90.00, expiry: 0, private: false },
+    { price: 0.0035, amount: 3300, total: 11.55, expiry: 0, private: false },
+    { price: 0.0034, amount: 5200, total: 17.68, expiry: 0, private: false },
+    { price: 0.0033, amount: 2800, total: 9.24, expiry: 0, private: false },
+    { price: 0.0032, amount: 7100, total: 22.72, expiry: 0, private: false },
+    { price: 0.0031, amount: 3900, total: 12.09, expiry: 0, private: false },
+    { price: 0.0030, amount: 8400, total: 25.20, expiry: 0, private: false },
+    { price: 0.0029, amount: 4600, total: 13.34, expiry: 0, private: false },
+    { price: 0.0028, amount: 6500, total: 18.20, expiry: 0, private: false },
+    { price: 0.0027, amount: 5300, total: 14.31, expiry: 0, private: false },
+    { price: 0.0026, amount: 9200, total: 23.92, expiry: 0, private: false },
+    { price: 0.0025, amount: 3800, total: 9.50, expiry: 0, private: false },
+    { price: 0.0024, amount: 7200, total: 17.28, expiry: 0, private: false },
+    { price: 0.0023, amount: 4400, total: 10.12, expiry: 0, private: false },
+    { price: 0.0022, amount: 8800, total: 19.36, expiry: 0, private: false },
+    { price: 0.0021, amount: 6100, total: 12.81, expiry: 0, private: false },
+    { price: 0.0020, amount: 15000, total: 30.00, expiry: 0, private: false },
   ]
 };
 
@@ -89,6 +91,11 @@ export default function Dex() {
   const [gasAmount, setGasAmount] = useState("");
   const [tickerIndex, setTickerIndex] = useState(0);
   const [showDisconnect, setShowDisconnect] = useState(false);
+  
+  // Advanced Order Settings
+  const [orderExpiry, setOrderExpiry] = useState("");
+  const [isPrivateOrder, setIsPrivateOrder] = useState(false);
+  const [privateTakerAddress, setPrivateTakerAddress] = useState("");
 
   // Auto-connect simulation
   useEffect(() => {
@@ -263,13 +270,17 @@ export default function Dex() {
               <span className="text-right">Total</span>
             </div>
 
+            {/* Asks (Sells) */}
             <div className="flex-1 overflow-y-auto scrollbar-hide p-2 space-y-0.5">
-              {/* Asks (Sells) */}
               <div className="flex flex-col-reverse">
                 {ORDER_BOOK.asks.map((ask, i) => (
                    <div key={`ask-${i}`} className="grid grid-cols-3 text-xs hover:bg-red-900/20 cursor-pointer relative group">
                     <div className="absolute right-0 top-0 bottom-0 bg-red-900/10 z-0 transition-all duration-500" style={{ width: `${Math.random() * 60}%` }} />
-                    <span className="text-red-400 relative z-10 font-mono pl-1 group-hover:text-red-300">{ask.price.toFixed(4)}</span>
+                    <div className="relative z-10 flex items-center gap-1 pl-1">
+                      <span className="text-red-400 font-mono group-hover:text-red-300">{ask.price.toFixed(4)}</span>
+                      {ask.private && <Lock className="w-3 h-3 text-red-500/70" />}
+                      {ask.expiry > 0 && <Clock className="w-3 h-3 text-red-500/50" />}
+                    </div>
                     <span className="text-right text-red-200/50 relative z-10 group-hover:text-red-200">{ask.amount.toLocaleString()}</span>
                     <span className="text-right text-red-200/30 relative z-10 pr-1">{ask.total.toFixed(2)}</span>
                   </div>
@@ -288,7 +299,11 @@ export default function Dex() {
                 {ORDER_BOOK.bids.map((bid, i) => (
                   <div key={`bid-${i}`} className="grid grid-cols-3 text-xs hover:bg-green-900/10 cursor-pointer relative group">
                     <div className="absolute right-0 top-0 bottom-0 bg-green-900/5 z-0 transition-all duration-500" style={{ width: `${Math.random() * 60}%` }} />
-                    <span className="text-emerald-500 relative z-10 font-mono pl-1 group-hover:text-emerald-400">{bid.price.toFixed(4)}</span>
+                    <div className="relative z-10 flex items-center gap-1 pl-1">
+                      <span className="text-emerald-500 font-mono group-hover:text-emerald-400">{bid.price.toFixed(4)}</span>
+                      {bid.private && <Lock className="w-3 h-3 text-emerald-500/70" />}
+                      {bid.expiry > 0 && <Clock className="w-3 h-3 text-emerald-500/50" />}
+                    </div>
                     <span className="text-right text-red-200/50 relative z-10 group-hover:text-red-200">{bid.amount.toLocaleString()}</span>
                     <span className="text-right text-red-200/30 relative z-10 pr-1">{bid.total.toFixed(2)}</span>
                   </div>
@@ -460,9 +475,55 @@ export default function Dex() {
                       </div>
                     </div>
                   </div>
+
+                  {/* Advanced Order Options */}
+                  <div className="pt-4 border-t border-red-900/20 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-xs text-red-400 uppercase font-bold flex items-center gap-2">
+                        <Clock className="w-3 h-3" /> Expiry (Optional)
+                      </Label>
+                      <Input 
+                        type="datetime-local"
+                        className="w-40 bg-black/30 border-red-900/30 text-xs h-7 font-mono text-red-300"
+                        value={orderExpiry}
+                        onChange={(e) => setOrderExpiry(e.target.value)}
+                      />
+                    </div>
+                    
+                    <div className="flex items-center justify-between">
+                      <Label className="text-xs text-red-400 uppercase font-bold flex items-center gap-2">
+                        <Lock className="w-3 h-3" /> Private Order (RFQ)
+                      </Label>
+                      <Switch 
+                        checked={isPrivateOrder}
+                        onCheckedChange={setIsPrivateOrder}
+                        className="data-[state=checked]:bg-red-600"
+                      />
+                    </div>
+
+                    {isPrivateOrder && (
+                      <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: "auto" }}
+                        className="space-y-1"
+                      >
+                         <Input 
+                          placeholder="Allowed Taker Address (0x...)"
+                          className="bg-black/30 border-red-900/30 text-xs h-8 font-mono text-red-300 placeholder:text-red-900/50"
+                          value={privateTakerAddress}
+                          onChange={(e) => setPrivateTakerAddress(e.target.value)}
+                        />
+                      </motion.div>
+                    )}
+                  </div>
                 </div>
 
-                <div className="pt-6">
+                <div className="pt-6 space-y-3">
+                  <div className="flex justify-between text-[10px] text-red-500/60 font-mono">
+                     <span>Trading Fee</span>
+                     <span className="text-red-400">0.1% <span className="text-emerald-500">(0.05% w/ PFORK)</span></span>
+                  </div>
+
                   <Button className="w-full bg-gradient-to-r from-red-700 to-red-600 hover:from-red-600 hover:to-red-500 text-white font-heading text-xl tracking-[0.2em] py-8 shadow-[0_0_20px_rgba(220,38,38,0.4)] hover:shadow-[0_0_30px_rgba(220,38,38,0.6)] transition-all border border-red-500/20 group relative overflow-hidden">
                     <span className="relative z-10">ENGAGE ORDER</span>
                     <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 mix-blend-overlay" />
