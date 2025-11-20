@@ -1,32 +1,17 @@
 import { DEX_CONTRACT_ADDRESS, PFORK_TOKEN_ADDRESS } from '@/config';
 
-// ABI for PforkDex contract
+// Minimal ABI for PforkDex contract - using ethers.js format
 export const DEX_ABI = [
-  // View Functions
-  'function orders(uint256) view returns (uint256 id, address trader, address tokenGet, uint256 amountGet, address tokenGive, uint256 amountGive, uint256 timestamp, bool isFilled, uint256 amountFilled, uint256 expiry, address allowedTaker)',
+  'function tokens(address, address) view returns (uint256)',
   'function orderCount() view returns (uint256)',
-  'function tokens(address token, address user) view returns (uint256)',
-  'function verifiedTokens(address) view returns (bool)',
-  'function feeBps() view returns (uint256)',
-  'function pforkDiscountBalance() view returns (uint256)',
-  'function pforkDiscountFeeBps() view returns (uint256)',
-  'function remainingAmountGet(uint256 orderId) view returns (uint256)',
-  'function quoteOrder(uint256 orderId, uint256 amountGetDesired, address taker) view returns (uint256 amountGet, uint256 amountGive, uint256 feeAmount, uint256 effectiveFeeBps)',
-  
-  // Write Functions
-  'function depositToken(address token, uint256 amount)',
+  'function orders(uint256) view returns (uint256, address, address, uint256, address, uint256, uint256, bool, uint256, uint256, address)',
+  'function depositToken(address, uint256)',
   'function depositGas() payable',
-  'function withdrawToken(address token, uint256 amount)',
-  'function makeOrder(address tokenGet, uint256 amountGet, address tokenGive, uint256 amountGive, uint256 expiry, address allowedTaker)',
-  'function cancelOrder(uint256 orderId)',
-  'function fillOrder(uint256 orderId, uint256 amountGetDesired)',
-  
-  // Events
-  'event Deposit(address indexed token, address indexed user, uint256 amount, uint256 balance)',
-  'event Withdraw(address indexed token, address indexed user, uint256 amount, uint256 balance)',
-  'event OrderMade(uint256 indexed id, address indexed trader, address tokenGet, uint256 amountGet, address tokenGive, uint256 amountGive, uint256 expiry, address allowedTaker, uint256 timestamp)',
-  'event OrderCancelled(uint256 indexed id, address indexed trader, address tokenGet, uint256 amountGet, address tokenGive, uint256 amountGive, uint256 timestamp)',
-  'event Trade(uint256 indexed id, address indexed taker, address indexed maker, address tokenGet, uint256 amountGet, address tokenGive, uint256 amountGive, uint256 feeAmount, uint256 effectiveFeeBps, uint256 timestamp)',
+  'function withdrawToken(address, uint256)',
+  'function makeOrder(address, uint256, address, uint256, uint256, address) returns (uint256)',
+  'function cancelOrder(uint256)',
+  'function fillOrder(uint256, uint256)',
+  'event Trade(uint256 indexed, address indexed, address indexed, address, uint256, address, uint256, uint256, uint256, uint256)',
 ] as const;
 
 // Standard ERC20 ABI
