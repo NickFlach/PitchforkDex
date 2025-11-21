@@ -91,7 +91,7 @@ const NEWS_TICKER = [
 
 export default function Dex() {
   const [, setLocation] = useLocation();
-  const { address, isConnected, isConnecting, connect, disconnect, selectedRpc, setSelectedRpc } = useWeb3();
+  const { address, isConnected, isConnecting, connect, disconnect, selectedRpc, setSelectedRpc, provider } = useWeb3();
   const { pforkBalance, gasBalance, refetch: refetchBalances } = useDexBalances();
   const { orders: orderBookData, loading: ordersLoading, refetch: refetchOrderBook } = useOrderBook();
   const { trades: tradeHistoryData, loading: tradesLoading, refetch: refetchTrades } = useTradeHistory();
@@ -165,13 +165,13 @@ export default function Dex() {
       if (order.trader.toLowerCase() === address.toLowerCase()) continue;
 
       const orderPrice = order.price;
-      const orderAmount = order.amount;
+      const orderAmount = parseFloat(order.amountGet);
 
-      // BUY order: match against SELL orders (ask) at price <= my price
-      if (isBuyOrder && !order.isSell && orderPrice <= myPrice) {
+      // BUY order: match against SELL orders (asks) at price <= my price
+      if (isBuyOrder && order.isSell && orderPrice <= myPrice) {
         const fillAmount = Math.min(remainingAmount, orderAmount);
         try {
-          console.log(`Auto-filling SELL order ${order.id} for ${fillAmount} PFORK`);
+          console.log(`Auto-filling ask order ${order.id} for ${fillAmount} PFORK at ${orderPrice}`);
           await contractFillOrder(order.id, fillAmount.toString());
           remainingAmount -= fillAmount;
         } catch (error) {
@@ -179,11 +179,11 @@ export default function Dex() {
         }
       }
 
-      // SELL order: match against BUY orders (bid) at price >= my price
-      if (!isBuyOrder && order.isSell && orderPrice >= myPrice) {
+      // SELL order: match against BUY orders (bids) at price >= my price
+      if (!isBuyOrder && !order.isSell && orderPrice >= myPrice) {
         const fillAmount = Math.min(remainingAmount, orderAmount);
         try {
-          console.log(`Auto-filling BUY order ${order.id} for ${fillAmount} PFORK`);
+          console.log(`Auto-filling bid order ${order.id} for ${fillAmount} PFORK at ${orderPrice}`);
           await contractFillOrder(order.id, fillAmount.toString());
           remainingAmount -= fillAmount;
         } catch (error) {
