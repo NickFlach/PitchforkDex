@@ -37,7 +37,7 @@ export default function Landing() {
             Pitchforks
           </h1>
           <p className="text-xl md:text-2xl font-mono text-red-200/80 tracking-widest uppercase max-w-3xl mx-auto">
-            The Pursuit of Justice in a Manufactured World
+            A tool for humanity
           </p>
         </motion.div>
 
