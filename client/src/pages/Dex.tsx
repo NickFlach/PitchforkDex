@@ -561,6 +561,7 @@ export default function Dex() {
       
       {/* Header */}
       <header className="flex justify-between items-center p-4 md:p-6 border-b border-red-900/30 relative z-40 bg-black/80 backdrop-blur">
+        {/* Left: Logo */}
         <div className="flex items-center space-x-4 group cursor-pointer">
           <div className="relative">
             <h1 className="text-3xl font-heading text-red-600 tracking-tighter group-hover:text-red-500 transition-colors glitch-hover">
@@ -573,38 +574,28 @@ export default function Dex() {
           </span>
         </div>
         
+        {/* Middle: RPC Selector with GAS Price */}
+        <div className="hidden md:flex flex-col items-center text-xs text-red-400/60 font-mono gap-2">
+          <div className="flex items-center gap-2">
+            <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-ping" />
+            <Select value={selectedRpc} onValueChange={(rpc) => { setSelectedRpc(rpc); if (!isConnected) connect(rpc); }}>
+              <SelectTrigger className="w-48 h-7 bg-black border-red-900/30 text-red-400/80 text-xs focus:ring-0 focus:border-red-600">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="bg-black border-red-900 text-red-400">
+                {RPC_ENDPOINTS.map((rpc) => (
+                  <SelectItem key={rpc.url} value={rpc.url} className="text-red-400 hover:bg-red-900/30">
+                    {rpc.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <span>GAS: $4.20 <span className="text-green-500">(+2.4%)</span></span>
+        </div>
+        
+        {/* Right: Settings & Wallet */}
         <div className="flex items-center space-x-4">
-           <Dialog>
-            <DialogTrigger asChild>
-              <Button variant="ghost" className="text-red-400 hover:text-red-200 hover:bg-red-900/20 hidden md:flex gap-2">
-                <BookOpen className="w-4 h-4" /> Manifesto
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="bg-black border-red-600 text-red-50 max-w-2xl">
-              <DialogHeader>
-                <DialogTitle className="font-heading text-3xl text-red-600 tracking-widest uppercase border-b border-red-900 pb-4">The Pitchfork Protocol</DialogTitle>
-                <DialogDescription className="text-red-200/80 font-mono space-y-4 pt-4 text-md leading-relaxed">
-                  <p>
-                    In a world where truth is manufactured and value is extracted by the few, PFORK stands as a symbol of the many.
-                  </p>
-                  <p>
-                    This Decentralized Exchange is not just a tool; it is a weapon of financial sovereignty. 
-                    Built on NEO X, secured by code, and driven by the community.
-                  </p>
-                  <ul className="list-disc pl-6 space-y-2 text-red-400">
-                    <li>Immutable Justice</li>
-                    <li>Censorship Resistance</li>
-                    <li>Anti-MEV Protection</li>
-                    <li>Fair Launch Principles</li>
-                  </ul>
-                  <div className="pt-6 text-center font-bold text-red-600 uppercase tracking-widest animate-pulse">
-                    Engage. Trade. Revolt.
-                  </div>
-                </DialogDescription>
-              </DialogHeader>
-            </DialogContent>
-          </Dialog>
-
           <Sheet>
             <SheetTrigger asChild>
               <Button variant="ghost" className="text-red-400 hover:text-red-200 hover:bg-red-900/20 hidden md:flex gap-2">
@@ -621,24 +612,6 @@ export default function Dex() {
             </SheetContent>
           </Sheet>
 
-          <div className="hidden md:flex flex-col items-end text-xs text-red-400/60 font-mono gap-2">
-            <div className="flex items-center gap-2">
-              <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-ping" />
-              <Select value={selectedRpc} onValueChange={(rpc) => { setSelectedRpc(rpc); if (!isConnected) connect(rpc); }}>
-                <SelectTrigger className="w-48 h-7 bg-black border-red-900/30 text-red-400/80 text-xs focus:ring-0 focus:border-red-600">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="bg-black border-red-900 text-red-400">
-                  {RPC_ENDPOINTS.map((rpc) => (
-                    <SelectItem key={rpc.url} value={rpc.url} className="text-red-400 hover:bg-red-900/30">
-                      {rpc.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <span>GAS: $4.20 <span className="text-green-500">(+2.4%)</span></span>
-          </div>
           <div className="relative">
             <Button 
               onClick={() => isConnected ? setShowDisconnect(!showDisconnect) : handleConnect()}
