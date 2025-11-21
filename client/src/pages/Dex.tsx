@@ -93,7 +93,7 @@ export default function Dex() {
   const [, setLocation] = useLocation();
   const { address, isConnected, isConnecting, connect, disconnect, selectedRpc, setSelectedRpc } = useWeb3();
   const { pforkBalance, gasBalance, refetch: refetchBalances } = useDexBalances();
-  const { orders: orderBookData, loading: ordersLoading } = useOrderBook();
+  const { orders: orderBookData, loading: ordersLoading, refetch: refetchOrderBook } = useOrderBook();
   const { trades: tradeHistoryData, loading: tradesLoading } = useTradeHistory();
   const { makeOrder: contractMakeOrder, loading: makeOrderLoading } = useMakeOrder();
   const { fillOrder: contractFillOrder, loading: fillOrderLoading } = useFillOrder();
@@ -347,8 +347,11 @@ export default function Dex() {
       setGasAmount("");
       setPorkAmount("");
       
-      // Refetch balances
-      setTimeout(() => refetchBalances(), 2000);
+      // Refetch balances and order book
+      setTimeout(() => {
+        refetchBalances();
+        refetchOrderBook();
+      }, 2000);
     } catch (error: any) {
       console.error('Order placement error:', error);
       toast({
