@@ -41,7 +41,7 @@ export class MemStorage implements IStorage {
 
   async saveToken(token: InsertToken): Promise<Token> {
     const id = randomUUID();
-    const newToken: Token = { ...token, id };
+    const newToken: Token = { ...token, id, verified: token.verified ?? false };
     this.tokens.set(id, newToken);
     return newToken;
   }
