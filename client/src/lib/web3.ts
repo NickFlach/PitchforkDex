@@ -1,4 +1,5 @@
-import { BrowserProvider, JsonRpcProvider, Contract, parseEther, formatEther, parseUnits, formatUnits } from 'ethers';
+import { BrowserProvider, JsonRpcProvider, Contract, parseEther, formatEther, parseUnits, formatUnits, ZeroAddress } from 'ethers';
+import * as ethers from 'ethers';
 import { NEO_X_RPC, NEO_X_CHAIN_ID, RPC_ENDPOINTS } from '@/config';
 
 export let provider = new JsonRpcProvider(NEO_X_RPC, NEO_X_CHAIN_ID);
@@ -83,15 +84,75 @@ export async function fetchTokenMetadata(tokenAddress: string): Promise<TokenMet
       'function decimals() view returns (uint8)',
     ];
     
+    console.log('Fetching metadata for token:', tokenAddress);
     const contract = new Contract(tokenAddress, ERC20_ABI, provider);
     
-    const [name, symbol, decimals] = await Promise.all([
-      contract.name(),
-      contract.symbol(),
-      contract.decimals(),
-    ]);
+    try {
+      const [name, symbol, decimals] = await Promise.all([
+        contract.name().catch(() => null),
+        contract.symbol().catch(() => null),
+        contract.decimals().catch(() => 18),
+      ]);
+      
+      if (name && symbol) {
+        console.log('Token metadata fetched:', { name, symbol, decimals });
+        return { name, symbol, decimals };
+      }
+    } catch (e) {
+      console.log('Direct call failed, trying implementation address...');
+    }
     
-    return { name, symbol, decimals };
+    // Try to get implementation address (for proxy contracts)
+    try {
+      const PROXY_ABI = [
+        'function implementation() view returns (address)',
+        'function _implementation() view returns (address)',
+      ];
+      const proxyContract = new Contract(tokenAddress, PROXY_ABI, provider);
+      
+      let implementationAddress: string | null = null;
+      try {
+        implementationAddress = await proxyContract.implementation();
+      } catch {
+        try {
+          implementationAddress = await proxyContract._implementation();
+        } catch {
+          // Try checking storage slot 0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5ef5cf2cc5a3a5da81a (EIP-1967)
+          const IMPLEMENTATION_SLOT = '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc';
+          try {
+            const storageValue = await provider.getStorage(tokenAddress, IMPLEMENTATION_SLOT);
+            if (storageValue && storageValue !== '0x0000000000000000000000000000000000000000000000000000000000000000') {
+              implementationAddress = '0x' + storageValue.slice(-40);
+              console.log('Found implementation address from storage:', implementationAddress);
+            }
+          } catch {
+            // Fallback failed
+          }
+        }
+      }
+      
+      if (implementationAddress && implementationAddress !== ethers.ZeroAddress) {
+        console.log('Trying implementation address:', implementationAddress);
+        const implContract = new Contract(implementationAddress, ERC20_ABI, provider);
+        
+        const [name, symbol, decimals] = await Promise.all([
+          implContract.name().catch(() => null),
+          implContract.symbol().catch(() => null),
+          implContract.decimals().catch(() => 18),
+        ]);
+        
+        if (name && symbol) {
+          console.log('Token metadata from implementation:', { name, symbol, decimals });
+          return { name, symbol, decimals };
+        }
+      }
+    } catch (e) {
+      console.log('Proxy lookup failed:', e);
+    }
+    
+    // Fallback: return null and let UI handle it
+    console.warn('Could not fetch token metadata for:', tokenAddress);
+    return null;
   } catch (error) {
     console.error('Failed to fetch token metadata:', error);
     return null;
