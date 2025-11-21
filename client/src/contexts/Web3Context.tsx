@@ -37,32 +37,6 @@ export function Web3Provider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    // Check if already connected (don't auto-request if not connected)
-    const checkConnection = async () => {
-      if (typeof window.ethereum === 'undefined') return;
-      
-      // Don't auto-connect if user has explicitly disconnected
-      if (hasUserDisconnected) return;
-      
-      try {
-        const accounts = await window.ethereum.request({ method: 'eth_accounts' });
-        if (accounts.length > 0) {
-          const browserProvider = new BrowserProvider(window.ethereum);
-          setProvider(browserProvider);
-          setAddress(accounts[0]);
-          
-          // Initialize contracts
-          const signer = await browserProvider.getSigner();
-          setDexContract(new Contract(DEX_CONTRACT_ADDRESS, DEX_ABI, signer));
-          setPforkContract(new Contract(PFORK_TOKEN_ADDRESS, ERC20_ABI, signer));
-        }
-      } catch (error) {
-        console.error('Connection check failed:', error);
-      }
-    };
-    
-    checkConnection();
-
     // Listen for account changes
     if (typeof window.ethereum !== 'undefined') {
       const handleAccountsChanged = async (accounts: string[]) => {
@@ -72,7 +46,7 @@ export function Web3Provider({ children }: { children: ReactNode }) {
           setDexContract(null);
           setPforkContract(null);
           setHasUserDisconnected(true);
-        } else if (address !== accounts[0]) {
+        } else if (address && address !== accounts[0]) {
           // Account changed - reconnect with new account
           const browserProvider = new BrowserProvider(window.ethereum);
           setProvider(browserProvider);
@@ -98,7 +72,7 @@ export function Web3Provider({ children }: { children: ReactNode }) {
         window.ethereum?.removeListener('accountsChanged', handleAccountsChanged);
       };
     }
-  }, [hasUserDisconnected, address]);
+  }, [address]);
 
   const connect = async (rpc: string = selectedRpc) => {
     setIsConnecting(true);
