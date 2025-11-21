@@ -17,7 +17,7 @@ import TokenManager from "./TokenManager";
 import { DEX_CONTRACT_ADDRESS, EXPLORER_URL, RPC_ENDPOINTS } from "@/config";
 import { NATIVE_GAS, PFORK_TOKEN_ADDRESS } from "@/lib/contracts";
 import { useWeb3 } from "@/contexts/Web3Context";
-import { useDexBalances, useOrderBook, useMakeOrder, useFillOrder, useDepositToken, useWithdrawToken, useTradeHistory } from "@/hooks/useDexContract";
+import { useDexBalances, useOrderBook, useMakeOrder, useFillOrder, useDepositToken, useWithdrawToken, useTradeHistory, usePriceHistory } from "@/hooks/useDexContract";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 // Mock Data
@@ -95,6 +95,7 @@ export default function Dex() {
   const { pforkBalance, gasBalance, refetch: refetchBalances } = useDexBalances();
   const { orders: orderBookData, loading: ordersLoading, refetch: refetchOrderBook } = useOrderBook();
   const { trades: tradeHistoryData, loading: tradesLoading } = useTradeHistory();
+  const { priceData: chartData, loading: chartLoading } = usePriceHistory();
   const { makeOrder: contractMakeOrder, loading: makeOrderLoading } = useMakeOrder();
   const { fillOrder: contractFillOrder, loading: fillOrderLoading } = useFillOrder();
   const { depositToken, loading: depositLoading } = useDepositToken();
@@ -651,7 +652,7 @@ export default function Dex() {
              {/* Actual Recharts Graph */}
              <div className="flex-1 w-full h-full p-2">
                <ResponsiveContainer width="100%" height="100%">
-                 <AreaChart data={CHART_DATA}>
+                 <AreaChart data={chartData.length > 0 ? chartData : CHART_DATA}>
                    <defs>
                      <linearGradient id="colorVal" x1="0" y1="0" x2="0" y2="1">
                        <stop offset="5%" stopColor="#ef4444" stopOpacity={0.3}/>
