@@ -149,7 +149,7 @@ export default function TokenManager() {
       
       toast({
         title: "Registry Exported",
-        description: "Token registry JSON ready for IPFS pinning. Upload to Pinata or web3.storage for immutable, auditable storage.",
+        description: "Token registry JSON ready for IPFS pinning. Your tokens auto-save to IPFS when added/removed.",
         className: "bg-black border-emerald-900 text-emerald-200"
       });
     } catch (error) {

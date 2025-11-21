@@ -3,6 +3,64 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertTokenSchema } from "@shared/schema";
 
+const PINATA_GATEWAY = "https://lime-bitter-aardwolf-863.mypinata.cloud";
+const PINATA_JWT = process.env.PINATA_JWT;
+
+/**
+ * Save tokens registry to Pinata IPFS
+ */
+async function saveTokensToPinata(tokens: any[]) {
+  if (!PINATA_JWT) {
+    console.warn("PINATA_JWT not configured, skipping IPFS save");
+    return null;
+  }
+
+  try {
+    const registry = {
+      version: "1.0",
+      timestamp: new Date().toISOString(),
+      network: "NEO X Mainnet",
+      tokens: tokens.map(t => ({
+        id: t.id,
+        address: t.address,
+        name: t.name,
+        symbol: t.symbol,
+        verified: t.verified,
+      })),
+      count: tokens.length,
+    };
+
+    const response = await fetch("https://api.pinata.cloud/pinning/pinJSONToIPFS", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${PINATA_JWT}`,
+      },
+      body: JSON.stringify({
+        pinataContent: registry,
+        pinataMetadata: {
+          name: "pfork-token-registry",
+          keyvalues: {
+            network: "NEO X Mainnet",
+            version: "1.0",
+          },
+        },
+      }),
+    });
+
+    if (!response.ok) {
+      console.error("Failed to pin to Pinata:", await response.text());
+      return null;
+    }
+
+    const result = await response.json() as any;
+    return result.IpfsHash;
+  } catch (error) {
+    console.error("Error saving to Pinata:", error);
+    return null;
+  }
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   // Token management routes
   app.get("/api/tokens", async (req, res) => {
@@ -19,6 +77,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const tokenData = insertTokenSchema.parse(req.body);
       const token = await storage.saveToken(tokenData);
+      
+      // Auto-save to Pinata after adding token
+      const allTokens = await storage.getTokens();
+      const ipfsHash = await saveTokensToPinata(allTokens);
+      if (ipfsHash) {
+        console.log("Token registry saved to IPFS:", ipfsHash);
+      }
+      
       res.json(token);
     } catch (error: any) {
       console.error("Error saving token:", error);
@@ -29,6 +95,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete("/api/tokens/:id", async (req, res) => {
     try {
       await storage.deleteToken(req.params.id);
+      
+      // Auto-save to Pinata after deleting token
+      const allTokens = await storage.getTokens();
+      const ipfsHash = await saveTokensToPinata(allTokens);
+      if (ipfsHash) {
+        console.log("Token registry saved to IPFS:", ipfsHash);
+      }
+      
       res.json({ success: true });
     } catch (error: any) {
       console.error("Error deleting token:", error);
@@ -60,6 +134,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error exporting tokens:", error);
       res.status(500).json({ error: "Failed to export tokens" });
+    }
+  });
+
+  // Load tokens from Pinata IPFS by hash
+  app.post("/api/tokens/load-from-ipfs", async (req, res) => {
+    try {
+      const { ipfsHash } = req.body;
+      if (!ipfsHash) {
+        return res.status(400).json({ error: "IPFS hash required" });
+      }
+
+      const response = await fetch(`${PINATA_GATEWAY}/ipfs/${ipfsHash}`);
+      if (!response.ok) {
+        return res.status(400).json({ error: "Failed to fetch from IPFS" });
+      }
+
+      const registry = await response.json();
+      res.json(registry);
+    } catch (error) {
+      console.error("Error loading from IPFS:", error);
+      res.status(500).json({ error: "Failed to load from IPFS" });
     }
   });
 
