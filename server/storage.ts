@@ -1,8 +1,17 @@
 import { type User, type InsertUser, type Token, type InsertToken } from "@shared/schema";
 import { randomUUID } from "crypto";
 
-// modify the interface with any CRUD methods
-// you might need
+/**
+ * Public, Auditable Token Storage
+ * 
+ * This storage layer maintains token metadata in-memory and provides export
+ * capabilities for IPFS pinning. All token data is public and can be:
+ * - Exported as JSON for IPFS pinning
+ * - Verified against on-chain registry
+ * - Audited via immutable IPFS hashes
+ * 
+ * No private database - designed for decentralized, trustless token management.
+ */
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;

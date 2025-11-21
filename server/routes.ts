@@ -36,6 +36,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Export tokens as JSON for IPFS pinning (public, auditable registry)
+  app.get("/api/tokens/export/json", async (req, res) => {
+    try {
+      const tokens = await storage.getTokens();
+      const registry = {
+        version: "1.0",
+        timestamp: new Date().toISOString(),
+        network: "NEO X Mainnet",
+        tokens: tokens.map(t => ({
+          id: t.id,
+          address: t.address,
+          name: t.name,
+          symbol: t.symbol,
+          verified: t.verified,
+        })),
+        count: tokens.length,
+      };
+      
+      res.setHeader("Content-Type", "application/json");
+      res.setHeader("Content-Disposition", 'attachment; filename="pfork-token-registry.json"');
+      res.json(registry);
+    } catch (error) {
+      console.error("Error exporting tokens:", error);
+      res.status(500).json({ error: "Failed to export tokens" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

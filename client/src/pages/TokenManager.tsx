@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Search, Trash2, Copy, Check, Shield } from "lucide-react";
+import { Plus, Search, Trash2, Copy, Check, Shield, Download } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -132,6 +132,36 @@ export default function TokenManager() {
     setTimeout(() => setCopiedAddress(null), 2000);
   };
 
+  const handleExportForIPFS = async () => {
+    try {
+      const response = await fetch("/api/tokens/export/json");
+      if (!response.ok) throw new Error("Export failed");
+      
+      const data = await response.json();
+      const jsonStr = JSON.stringify(data, null, 2);
+      const blob = new Blob([jsonStr], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `pfork-token-registry-${Date.now()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      
+      toast({
+        title: "Registry Exported",
+        description: "Token registry JSON ready for IPFS pinning. Upload to Pinata or web3.storage for immutable, auditable storage.",
+        className: "bg-black border-emerald-900 text-emerald-200"
+      });
+    } catch (error) {
+      console.error("Export error:", error);
+      toast({
+        title: "Export Failed",
+        description: "Could not export token registry",
+        className: "bg-red-950 border-red-900 text-red-200"
+      });
+    }
+  };
+
   const handleVerifyToken = async (token: Token) => {
     try {
       await verifyToken(token.address, true);
@@ -158,6 +188,22 @@ export default function TokenManager() {
 
   return (
     <div className="space-y-6">
+      {/* Export for IPFS */}
+      <div className="bg-black/40 border border-blue-900/50 rounded p-4 flex items-center justify-between">
+        <div className="flex-1">
+          <p className="text-xs uppercase text-blue-400 font-bold mb-1">IPFS Registry</p>
+          <p className="text-xs text-blue-300/70">Export token list for decentralized, auditable storage on IPFS</p>
+        </div>
+        <Button
+          onClick={handleExportForIPFS}
+          disabled={tokens.length === 0}
+          className="bg-blue-600 hover:bg-blue-500 text-white font-heading tracking-wider flex gap-2 whitespace-nowrap"
+        >
+          <Download className="w-4 h-4" />
+          EXPORT
+        </Button>
+      </div>
+
       {/* Add Token Section */}
       <Dialog>
         <DialogTrigger asChild>
