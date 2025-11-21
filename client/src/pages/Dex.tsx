@@ -94,8 +94,8 @@ export default function Dex() {
   const { address, isConnected, isConnecting, connect, disconnect, selectedRpc, setSelectedRpc } = useWeb3();
   const { pforkBalance, gasBalance, refetch: refetchBalances } = useDexBalances();
   const { orders: orderBookData, loading: ordersLoading, refetch: refetchOrderBook } = useOrderBook();
-  const { trades: tradeHistoryData, loading: tradesLoading } = useTradeHistory();
-  const { priceData: chartData, loading: chartLoading } = usePriceHistory();
+  const { trades: tradeHistoryData, loading: tradesLoading, refetch: refetchTrades } = useTradeHistory();
+  const { priceData: chartData, loading: chartLoading, refetch: refetchChart } = usePriceHistory();
   const { makeOrder: contractMakeOrder, loading: makeOrderLoading } = useMakeOrder();
   const { fillOrder: contractFillOrder, loading: fillOrderLoading } = useFillOrder();
   const { depositToken, loading: depositLoading } = useDepositToken();
@@ -369,10 +369,12 @@ export default function Dex() {
       setGasAmount("");
       setPorkAmount("");
       
-      // Refetch balances and order book
+      // Refetch balances, order book, trades and chart
       setTimeout(() => {
         refetchBalances();
         refetchOrderBook();
+        refetchTrades();
+        refetchChart();
       }, 2000);
     } catch (error: any) {
       console.error('Order placement error:', error);
@@ -418,7 +420,10 @@ export default function Dex() {
         className: "bg-black border-emerald-900 text-emerald-200 font-mono"
       });
       setDepositGasAmount("");
-      refetchBalances();
+      setTimeout(() => {
+        refetchBalances();
+        refetchOrderBook();
+      }, 2000);
     } catch (error: any) {
       toast({
         title: "Deposit Failed",
@@ -447,7 +452,10 @@ export default function Dex() {
         className: "bg-black border-emerald-900 text-emerald-200 font-mono"
       });
       setDepositPforkAmount("");
-      refetchBalances();
+      setTimeout(() => {
+        refetchBalances();
+        refetchOrderBook();
+      }, 2000);
     } catch (error: any) {
       toast({
         title: "Deposit Failed",

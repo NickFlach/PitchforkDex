@@ -282,7 +282,7 @@ export function useTradeHistory() {
     try {
       const { DEX_CONTRACT_ADDRESS } = await import('@/config');
       const { DEX_ABI } = await import('@/lib/contracts');
-      const { Contract } = await import('ethers');
+      const { Contract, id } = await import('ethers');
       
       const contract = new Contract(DEX_CONTRACT_ADDRESS, DEX_ABI, provider);
       
@@ -290,10 +290,11 @@ export function useTradeHistory() {
       const currentBlock = await provider.getBlockNumber();
       const fromBlock = Math.max(0, currentBlock - 1000);
       
-      const tradeFilter = contract.filters.Trade();
+      // Get Trade event signature - Trade(address indexed trader, bool isBuy, uint256 price, uint256 amount)
+      const tradeEventSignature = id('Trade(address,bool,uint256,uint256)');
       const tradeEvents = await provider.getLogs({
         address: DEX_CONTRACT_ADDRESS,
-        topics: tradeFilter.fragment?.inputs?.map(() => null),
+        topics: [tradeEventSignature],
         fromBlock,
         toBlock: 'latest'
       });
@@ -358,7 +359,7 @@ export function usePriceHistory() {
     try {
       const { DEX_CONTRACT_ADDRESS } = await import('@/config');
       const { DEX_ABI } = await import('@/lib/contracts');
-      const { Contract } = await import('ethers');
+      const { Contract, id } = await import('ethers');
       
       const contract = new Contract(DEX_CONTRACT_ADDRESS, DEX_ABI, provider);
       
@@ -366,10 +367,11 @@ export function usePriceHistory() {
       const currentBlock = await provider.getBlockNumber();
       const fromBlock = Math.max(0, currentBlock - 1000);
       
-      const tradeFilter = contract.filters.Trade();
+      // Get Trade event signature - Trade(address indexed trader, bool isBuy, uint256 price, uint256 amount)
+      const tradeEventSignature = id('Trade(address,bool,uint256,uint256)');
       const tradeEvents = await provider.getLogs({
         address: DEX_CONTRACT_ADDRESS,
-        topics: tradeFilter.fragment?.inputs?.map(() => null),
+        topics: [tradeEventSignature],
         fromBlock,
         toBlock: 'latest'
       });
