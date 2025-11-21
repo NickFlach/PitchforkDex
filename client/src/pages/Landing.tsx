@@ -1,7 +1,7 @@
 import React from "react";
 import { motion } from "framer-motion";
 import { useLocation } from "wouter";
-import bgImage from "@assets/generated_images/revolutionary_crowd_with_pitchforks_in_dark_red_atmosphere.png";
+import ninjaVideo from "@assets/generated_videos/ninjas_marching_towards_camera.mp4";
 import { DEX_CONTRACT_ADDRESS } from "@/config";
 
 export default function Landing() {
@@ -9,11 +9,15 @@ export default function Landing() {
 
   return (
     <div className="relative w-full h-screen overflow-hidden bg-black text-white">
-      {/* Background Image with Overlay */}
+      {/* Background Video with Overlay */}
       <div className="absolute inset-0 z-0">
-        <div 
-          className="absolute inset-0 bg-cover bg-center opacity-60"
-          style={{ backgroundImage: `url(${bgImage})` }}
+        <video 
+          autoPlay
+          muted
+          loop
+          playsInline
+          className="absolute inset-0 w-full h-full object-cover opacity-60"
+          src={ninjaVideo}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-red-900/30 mix-blend-multiply" />
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0%,black_100%)]" />
