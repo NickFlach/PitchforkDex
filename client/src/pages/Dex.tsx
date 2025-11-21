@@ -16,7 +16,7 @@ import TokenManager from "./TokenManager";
 import { DEX_CONTRACT_ADDRESS, EXPLORER_URL, RPC_ENDPOINTS } from "@/config";
 import { NATIVE_GAS, PFORK_TOKEN_ADDRESS } from "@/lib/contracts";
 import { useWeb3 } from "@/contexts/Web3Context";
-import { useDexBalances, useOrderBook, useMakeOrder, useFillOrder, useDepositToken } from "@/hooks/useDexContract";
+import { useDexBalances, useOrderBook, useMakeOrder, useFillOrder, useDepositToken, useWithdrawToken } from "@/hooks/useDexContract";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 // Mock Data
@@ -96,11 +96,14 @@ export default function Dex() {
   const { makeOrder: contractMakeOrder, loading: makeOrderLoading } = useMakeOrder();
   const { fillOrder: contractFillOrder, loading: fillOrderLoading } = useFillOrder();
   const { depositToken, loading: depositLoading } = useDepositToken();
+  const { withdrawToken, loading: withdrawLoading } = useWithdrawToken();
   
   const [porkAmount, setPorkAmount] = useState("");
   const [gasAmount, setGasAmount] = useState("");
   const [depositGasAmount, setDepositGasAmount] = useState("");
   const [depositPforkAmount, setDepositPforkAmount] = useState("");
+  const [withdrawGasAmount, setWithdrawGasAmount] = useState("");
+  const [withdrawPforkAmount, setWithdrawPforkAmount] = useState("");
   const [tickerIndex, setTickerIndex] = useState(0);
   const [showDisconnect, setShowDisconnect] = useState(false);
   
@@ -178,6 +181,68 @@ export default function Dex() {
     const bids = ORDER_BOOK.bids;
     return { asks, bids };
   }, []);
+
+  const handleWithdrawGas = async () => {
+    if (!withdrawGasAmount || parseFloat(withdrawGasAmount) <= 0) {
+      toast({
+        title: "Invalid Amount",
+        description: "Enter a valid GAS amount to withdraw",
+        variant: "destructive",
+        className: "bg-black border-red-900 text-red-500 font-mono"
+      });
+      return;
+    }
+
+    try {
+      await withdrawToken(NATIVE_GAS, withdrawGasAmount);
+      toast({
+        title: "GAS Withdrawn",
+        description: `Successfully withdrew ${withdrawGasAmount} GAS`,
+        className: "bg-black border-emerald-900 text-emerald-200 font-mono"
+      });
+      setWithdrawGasAmount("");
+      setTimeout(() => refetchBalances(), 2000);
+    } catch (error: any) {
+      console.error('Withdraw error:', error);
+      toast({
+        title: "Withdrawal Failed",
+        description: error?.message || "Failed to withdraw GAS",
+        variant: "destructive",
+        className: "bg-black border-red-900 text-red-500 font-mono"
+      });
+    }
+  };
+
+  const handleWithdrawPfork = async () => {
+    if (!withdrawPforkAmount || parseFloat(withdrawPforkAmount) <= 0) {
+      toast({
+        title: "Invalid Amount",
+        description: "Enter a valid PFORK amount to withdraw",
+        variant: "destructive",
+        className: "bg-black border-red-900 text-red-500 font-mono"
+      });
+      return;
+    }
+
+    try {
+      await withdrawToken(PFORK_TOKEN_ADDRESS, withdrawPforkAmount);
+      toast({
+        title: "PFORK Withdrawn",
+        description: `Successfully withdrew ${withdrawPforkAmount} PFORK`,
+        className: "bg-black border-emerald-900 text-emerald-200 font-mono"
+      });
+      setWithdrawPforkAmount("");
+      setTimeout(() => refetchBalances(), 2000);
+    } catch (error: any) {
+      console.error('Withdraw error:', error);
+      toast({
+        title: "Withdrawal Failed",
+        description: error?.message || "Failed to withdraw PFORK",
+        variant: "destructive",
+        className: "bg-black border-red-900 text-red-500 font-mono"
+      });
+    }
+  };
 
   const handlePlaceOrder = async () => {
     if (!gasAmount || !porkAmount || parseFloat(gasAmount) <= 0 || parseFloat(porkAmount) <= 0) {
@@ -596,8 +661,9 @@ export default function Dex() {
             <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-red-600 to-transparent z-20" />
             
             <Tabs defaultValue="deposit" className="w-full flex-1 flex flex-col">
-              <TabsList className="grid w-full grid-cols-3 bg-red-950/30 p-1 h-14 rounded-none border-b border-red-900/30">
+              <TabsList className="grid w-full grid-cols-4 bg-red-950/30 p-1 h-14 rounded-none border-b border-red-900/30">
                 <TabsTrigger value="deposit" className="h-full data-[state=active]:bg-yellow-900/20 data-[state=active]:text-yellow-400 data-[state=active]:border-b-2 data-[state=active]:border-yellow-500 text-red-500/50 font-heading tracking-widest rounded-none transition-all text-xs">DEPOSIT</TabsTrigger>
+                <TabsTrigger value="withdraw" className="h-full data-[state=active]:bg-orange-900/20 data-[state=active]:text-orange-400 data-[state=active]:border-b-2 data-[state=active]:border-orange-500 text-red-500/50 font-heading tracking-widest rounded-none transition-all text-xs">WITHDRAW</TabsTrigger>
                 <TabsTrigger value="buy" className="h-full data-[state=active]:bg-emerald-900/20 data-[state=active]:text-emerald-400 data-[state=active]:border-b-2 data-[state=active]:border-emerald-500 text-red-500/50 font-heading tracking-widest rounded-none transition-all text-xs">BUY</TabsTrigger>
                 <TabsTrigger value="sell" className="h-full data-[state=active]:bg-red-900/20 data-[state=active]:text-red-100 data-[state=active]:border-b-2 data-[state=active]:border-red-500 text-red-500/50 font-heading tracking-widest rounded-none transition-all text-xs">SELL</TabsTrigger>
               </TabsList>
@@ -664,6 +730,74 @@ export default function Dex() {
                   <div className="pt-4 text-[10px] text-red-500/60 space-y-1">
                     <div>Current GAS Balance: <span className="text-green-400">{parseFloat(gasBalance).toFixed(4)}</span></div>
                     <div>Current PFORK Balance: <span className="text-green-400">{parseFloat(pforkBalance).toFixed(4)}</span></div>
+                  </div>
+                </div>
+              </TabsContent>
+
+              {/* Withdraw Tab */}
+              <TabsContent value="withdraw" className="p-6 space-y-6 flex-1 overflow-y-auto">
+                <div className="space-y-4">
+                  <div className="bg-orange-900/10 border border-orange-900/30 rounded p-3 text-xs text-orange-300">
+                    Withdraw your deposited GAS or PFORK tokens from the DEX
+                  </div>
+
+                  {/* Withdraw GAS */}
+                  <div className="space-y-2">
+                    <label className="text-xs text-red-400/70 uppercase font-bold flex items-center gap-2">
+                      <Droplet className="w-3 h-3" /> Withdraw GAS
+                    </label>
+                    <div className="relative">
+                      <Input 
+                        type="number" 
+                        placeholder="0.00"
+                        className="bg-black/50 border-red-900/50 text-right pr-16 text-lg font-mono focus-visible:ring-red-500 focus-visible:border-red-500 h-12"
+                        value={withdrawGasAmount}
+                        onChange={(e) => setWithdrawGasAmount(e.target.value)}
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-red-500 text-sm font-bold">GAS</span>
+                    </div>
+                    <Button 
+                      onClick={handleWithdrawGas}
+                      disabled={withdrawLoading || !withdrawGasAmount}
+                      className="w-full bg-orange-900/30 hover:bg-orange-900/50 text-orange-400 border border-orange-900/50 font-mono text-sm"
+                      data-testid="button-withdraw-gas"
+                    >
+                      {withdrawLoading ? "Processing..." : "Withdraw GAS"}
+                    </Button>
+                  </div>
+
+                  {/* Divider */}
+                  <div className="py-2 border-t border-red-900/20" />
+
+                  {/* Withdraw PFORK */}
+                  <div className="space-y-2">
+                    <label className="text-xs text-red-400/70 uppercase font-bold flex items-center gap-2">
+                      <Zap className="w-3 h-3" /> Withdraw PFORK
+                    </label>
+                    <div className="relative">
+                      <Input 
+                        type="number" 
+                        placeholder="0.00"
+                        className="bg-black/50 border-red-900/50 text-right pr-16 text-lg font-mono focus-visible:ring-red-500 focus-visible:border-red-500 h-12"
+                        value={withdrawPforkAmount}
+                        onChange={(e) => setWithdrawPforkAmount(e.target.value)}
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-red-500 text-sm font-bold">PFORK</span>
+                    </div>
+                    <Button 
+                      onClick={handleWithdrawPfork}
+                      disabled={withdrawLoading || !withdrawPforkAmount}
+                      className="w-full bg-red-900/30 hover:bg-red-900/50 text-red-400 border border-red-900/50 font-mono text-sm"
+                      data-testid="button-withdraw-pfork"
+                    >
+                      {withdrawLoading ? "Processing..." : "Withdraw PFORK"}
+                    </Button>
+                  </div>
+
+                  {/* Info */}
+                  <div className="pt-4 text-[10px] text-red-500/60 space-y-1">
+                    <div>DEX Balance - GAS: <span className="text-green-400">{parseFloat(gasBalance).toFixed(4)}</span></div>
+                    <div>DEX Balance - PFORK: <span className="text-green-400">{parseFloat(pforkBalance).toFixed(4)}</span></div>
                   </div>
                 </div>
               </TabsContent>
