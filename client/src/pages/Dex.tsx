@@ -118,6 +118,9 @@ export default function Dex() {
   // Order type toggle
   const [orderType, setOrderType] = useState<"limit" | "market">("limit");
   
+  // Track which tab is active (buy or sell)
+  const [activeOrderTab, setActiveOrderTab] = useState<"buy" | "sell">("buy");
+  
   // Current market price
   const CURRENT_PRICE = parseFloat(customPrice) || 0.0040;
 
@@ -303,15 +306,19 @@ export default function Dex() {
     }
 
     try {
-      console.log(`Placing ${orderType} order: ${gasAmount} GAS for ${porkAmount} PFORK`);
+      console.log(`Placing ${activeOrderTab} order: ${gasAmount} GAS for ${porkAmount} PFORK`);
       
       if (orderType === "limit") {
         // Limit order: place maker order
+        // For BUY: Get PFORK, Give GAS
+        // For SELL: Get GAS, Give PFORK
+        const isBuyOrder = activeOrderTab === "buy";
+        
         await contractMakeOrder(
-          PFORK_TOKEN_ADDRESS,      // tokenGet
-          porkAmount,               // amountGet
-          NATIVE_GAS,               // tokenGive
-          gasAmount,                // amountGive
+          isBuyOrder ? PFORK_TOKEN_ADDRESS : NATIVE_GAS,  // tokenGet
+          isBuyOrder ? porkAmount : gasAmount,            // amountGet
+          isBuyOrder ? NATIVE_GAS : PFORK_TOKEN_ADDRESS,  // tokenGive
+          isBuyOrder ? gasAmount : porkAmount,            // amountGive
           0,                        // expiry
           isPrivateOrder ? privateTakerAddress : '0x0000000000000000000000000000000000000000'
         );
@@ -332,7 +339,7 @@ export default function Dex() {
 
       toast({
         title: "Order Placed",
-        description: `${orderType.toUpperCase()} order for ${porkAmount} PFORK submitted!`,
+        description: `${activeOrderTab.toUpperCase()} order for ${porkAmount} PFORK submitted!`,
         className: "bg-black border-emerald-900 text-emerald-200 font-mono"
       });
 
@@ -711,7 +718,9 @@ export default function Dex() {
             {/* Decor */}
             <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-red-600 to-transparent z-20" />
             
-            <Tabs defaultValue="deposit" className="w-full flex-1 flex flex-col">
+            <Tabs defaultValue="deposit" className="w-full flex-1 flex flex-col" onValueChange={(val) => {
+              if (val === 'buy' || val === 'sell') setActiveOrderTab(val);
+            }}>
               <TabsList className="grid w-full grid-cols-4 bg-red-950/30 p-1 h-14 rounded-none border-b border-red-900/30">
                 <TabsTrigger value="deposit" className="h-full data-[state=active]:bg-yellow-900/20 data-[state=active]:text-yellow-400 data-[state=active]:border-b-2 data-[state=active]:border-yellow-500 text-red-500/50 font-heading tracking-widest rounded-none transition-all text-xs">DEPOSIT</TabsTrigger>
                 <TabsTrigger value="withdraw" className="h-full data-[state=active]:bg-orange-900/20 data-[state=active]:text-orange-400 data-[state=active]:border-b-2 data-[state=active]:border-orange-500 text-red-500/50 font-heading tracking-widest rounded-none transition-all text-xs">WITHDRAW</TabsTrigger>
