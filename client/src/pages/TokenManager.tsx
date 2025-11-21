@@ -1,18 +1,20 @@
 import React, { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Search, Trash2, Droplet, AlertCircle, Copy, Check, Shield } from "lucide-react";
+import { Plus, Search, Trash2, Droplet, AlertCircle, Copy, Check, Shield, Loader } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
 import { useVerifyToken } from "@/hooks/useDexContract";
+import { fetchTokenMetadata } from "@/lib/web3";
 
 // Mock token list (could be from IPFS in production)
 const VERIFIED_TOKENS = [
   { id: "pfork", name: "Pitchforks", ticker: "PFORK", address: "0x216490C8E6b33b4d8A2390dADcf9f433E30da60F", verified: true, supply: 1000000000 },
   { id: "gas", name: "Neo Gas", ticker: "GAS", address: "0x0000000000000000000000000000000000000000", verified: true, supply: 50000000 },
   { id: "wrapped", name: "Wrapped Neo", ticker: "wNEO", address: "0x1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a", verified: true, supply: 100000 },
+  { id: "token2", name: "Token 2", ticker: "TOKEN2", address: "0x5fd410873b5bb8536b7f2dc4a0ff43888c81fb95", verified: false, supply: 0 },
 ];
 
 interface Token {
@@ -32,6 +34,7 @@ export default function TokenManager() {
   const [liquidityAmount, setLiquidityAmount] = useState("");
   const [liquidityType, setLiquidityType] = useState<"PFORK" | "GAS">("PFORK");
   const [copiedAddress, setCopiedAddress] = useState<string | null>(null);
+  const [fetchingMetadata, setFetchingMetadata] = useState(false);
   const { verifyToken, loading: verifyLoading } = useVerifyToken();
 
   const filteredTokens = useMemo(() => {
@@ -41,7 +44,7 @@ export default function TokenManager() {
     );
   }, [tokens, searchQuery]);
 
-  const handleAddToken = () => {
+  const handleAddToken = async () => {
     if (!newTokenAddress.trim()) {
       toast({
         title: "Invalid Address",
@@ -51,22 +54,36 @@ export default function TokenManager() {
       return;
     }
 
-    const newToken: Token = {
-      id: `custom-${Date.now()}`,
-      name: `Token ${tokens.length + 1}`,
-      ticker: "???",
-      address: newTokenAddress,
-      verified: false,
-      supply: 0,
-    };
+    setFetchingMetadata(true);
+    try {
+      const metadata = await fetchTokenMetadata(newTokenAddress);
+      
+      const newToken: Token = {
+        id: `custom-${Date.now()}`,
+        name: metadata?.name || `Token ${tokens.length + 1}`,
+        ticker: metadata?.symbol || "???",
+        address: newTokenAddress,
+        verified: false,
+        supply: 0,
+      };
 
-    setTokens([...tokens, newToken]);
-    setNewTokenAddress("");
-    toast({
-      title: "Token Added",
-      description: `Contract: ${newTokenAddress.slice(0, 10)}...`,
-      className: "bg-black border-emerald-900 text-emerald-200"
-    });
+      setTokens([...tokens, newToken]);
+      setNewTokenAddress("");
+      toast({
+        title: "Token Added",
+        description: `${metadata?.symbol || "Token"} (${newTokenAddress.slice(0, 10)}...)`,
+        className: "bg-black border-emerald-900 text-emerald-200"
+      });
+    } catch (error) {
+      console.error('Error adding token:', error);
+      toast({
+        title: "Error",
+        description: "Failed to fetch token metadata. Please check the address.",
+        className: "bg-red-950 border-red-900 text-red-200"
+      });
+    } finally {
+      setFetchingMetadata(false);
+    }
   };
 
   const handleRemoveToken = (id: string) => {
