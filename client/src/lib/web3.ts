@@ -1,9 +1,13 @@
 import { BrowserProvider, JsonRpcProvider, Contract, parseEther, formatEther, parseUnits, formatUnits } from 'ethers';
-import { NEO_X_RPC, NEO_X_CHAIN_ID } from '@/config';
+import { NEO_X_RPC, NEO_X_CHAIN_ID, RPC_ENDPOINTS } from '@/config';
 
-export const provider = new JsonRpcProvider(NEO_X_RPC, NEO_X_CHAIN_ID);
+export let provider = new JsonRpcProvider(NEO_X_RPC, NEO_X_CHAIN_ID);
 
-export async function connectWallet(): Promise<BrowserProvider | null> {
+export function setProvider(rpcUrl: string) {
+  provider = new JsonRpcProvider(rpcUrl, NEO_X_CHAIN_ID);
+}
+
+export async function connectWallet(selectedRpc: string = NEO_X_RPC): Promise<BrowserProvider | null> {
   if (typeof window.ethereum === 'undefined') {
     throw new Error('MetaMask or compatible wallet not found');
   }
@@ -33,14 +37,17 @@ export async function connectWallet(): Promise<BrowserProvider | null> {
               symbol: 'GAS',
               decimals: 18
             },
-            rpcUrls: [NEO_X_RPC],
-            blockExplorerUrls: ['https://xexplorer.neo.org']
+            rpcUrls: RPC_ENDPOINTS.map(ep => ep.url),
+            blockExplorerUrls: ['https://xexplorer.neo.org', 'https://neoxscan.ngd.network']
           }],
         });
       } else {
         throw switchError;
       }
     }
+    
+    // Update global provider with selected RPC
+    setProvider(selectedRpc);
     
     return browserProvider;
   } catch (error) {

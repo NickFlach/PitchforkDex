@@ -13,9 +13,10 @@ import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceL
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import TokenManager from "./TokenManager";
-import { DEX_CONTRACT_ADDRESS, EXPLORER_URL } from "@/config";
+import { DEX_CONTRACT_ADDRESS, EXPLORER_URL, RPC_ENDPOINTS } from "@/config";
 import { useWeb3 } from "@/contexts/Web3Context";
 import { useDexBalances, useOrderBook, useMakeOrder, useFillOrder, useDepositToken } from "@/hooks/useDexContract";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 // Mock Data
 const ORDER_BOOK = {
@@ -88,7 +89,7 @@ const NEWS_TICKER = [
 
 export default function Dex() {
   const [, setLocation] = useLocation();
-  const { address, isConnected, isConnecting, connect, disconnect } = useWeb3();
+  const { address, isConnected, isConnecting, connect, disconnect, selectedRpc, setSelectedRpc } = useWeb3();
   const { pforkBalance, gasBalance, refetch: refetchBalances } = useDexBalances();
   const { orders: orderBookData, loading: ordersLoading } = useOrderBook();
   const { makeOrder: contractMakeOrder, loading: makeOrderLoading } = useMakeOrder();
@@ -289,10 +290,21 @@ export default function Dex() {
             </SheetContent>
           </Sheet>
 
-          <div className="hidden md:flex flex-col items-end text-xs text-red-400/60 font-mono">
+          <div className="hidden md:flex flex-col items-end text-xs text-red-400/60 font-mono gap-2">
             <div className="flex items-center gap-2">
               <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-ping" />
-              RPC: mainnet-5.rpc.banelabs.org
+              <Select value={selectedRpc} onValueChange={(rpc) => { setSelectedRpc(rpc); if (!isConnected) connect(rpc); }}>
+                <SelectTrigger className="w-48 h-7 bg-black border-red-900/30 text-red-400/80 text-xs focus:ring-0 focus:border-red-600">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="bg-black border-red-900 text-red-400">
+                  {RPC_ENDPOINTS.map((rpc) => (
+                    <SelectItem key={rpc.url} value={rpc.url} className="text-red-400 hover:bg-red-900/30">
+                      {rpc.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <span>GAS: $4.20 <span className="text-green-500">(+2.4%)</span></span>
           </div>

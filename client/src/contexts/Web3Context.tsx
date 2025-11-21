@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { BrowserProvider, Contract } from 'ethers';
 import { connectWallet, getConnectedAddress } from '@/lib/web3';
-import { DEX_CONTRACT_ADDRESS, PFORK_TOKEN_ADDRESS } from '@/config';
+import { DEX_CONTRACT_ADDRESS, PFORK_TOKEN_ADDRESS, DEFAULT_RPC } from '@/config';
 import { DEX_ABI, ERC20_ABI } from '@/lib/contracts';
 
 interface Web3ContextType {
@@ -9,10 +9,12 @@ interface Web3ContextType {
   address: string | null;
   isConnected: boolean;
   isConnecting: boolean;
-  connect: () => Promise<void>;
+  connect: (rpc?: string) => Promise<void>;
   disconnect: () => void;
   dexContract: Contract | null;
   pforkContract: Contract | null;
+  selectedRpc: string;
+  setSelectedRpc: (rpc: string) => void;
 }
 
 const Web3Context = createContext<Web3ContextType | undefined>(undefined);
@@ -23,6 +25,7 @@ export function Web3Provider({ children }: { children: ReactNode }) {
   const [isConnecting, setIsConnecting] = useState(false);
   const [dexContract, setDexContract] = useState<Contract | null>(null);
   const [pforkContract, setPforkContract] = useState<Contract | null>(null);
+  const [selectedRpc, setSelectedRpc] = useState<string>(DEFAULT_RPC);
 
   useEffect(() => {
     // Check if already connected (don't auto-request if not connected)
@@ -64,16 +67,17 @@ export function Web3Provider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const connect = async () => {
+  const connect = async (rpc: string = selectedRpc) => {
     setIsConnecting(true);
     try {
-      const browserProvider = await connectWallet();
+      const browserProvider = await connectWallet(rpc);
       if (browserProvider) {
         const signer = await browserProvider.getSigner();
         const addr = await signer.getAddress();
         
         setProvider(browserProvider);
         setAddress(addr);
+        setSelectedRpc(rpc);
         
         // Initialize contracts
         setDexContract(new Contract(DEX_CONTRACT_ADDRESS, DEX_ABI, signer));
@@ -104,6 +108,8 @@ export function Web3Provider({ children }: { children: ReactNode }) {
         disconnect,
         dexContract,
         pforkContract,
+        selectedRpc,
+        setSelectedRpc,
       }}
     >
       {children}
