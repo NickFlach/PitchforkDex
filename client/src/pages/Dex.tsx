@@ -107,6 +107,12 @@ export default function Dex() {
   const [orderExpiry, setOrderExpiry] = useState("");
   const [isPrivateOrder, setIsPrivateOrder] = useState(false);
   const [privateTakerAddress, setPrivateTakerAddress] = useState("");
+  
+  // Order type toggle
+  const [orderType, setOrderType] = useState<"limit" | "market">("limit");
+  
+  // Current market price
+  const CURRENT_PRICE = 0.0040;
 
   // Auto-connect only once on mount if not already connecting
   useEffect(() => {
@@ -140,6 +146,28 @@ export default function Dex() {
         variant: "destructive",
         className: "bg-black border-red-900 text-red-500 font-mono"
       });
+    }
+  };
+
+  // Auto-calculate PFORK amount based on GAS input
+  const handleGasAmountChange = (value: string) => {
+    setGasAmount(value);
+    if (value && !isNaN(parseFloat(value))) {
+      const calculated = (parseFloat(value) / CURRENT_PRICE).toString();
+      setPorkAmount(calculated);
+    } else {
+      setPorkAmount("");
+    }
+  };
+
+  // Auto-calculate GAS amount based on PFORK input
+  const handlePorkAmountChange = (value: string) => {
+    setPorkAmount(value);
+    if (value && !isNaN(parseFloat(value))) {
+      const calculated = (parseFloat(value) * CURRENT_PRICE).toString();
+      setGasAmount(calculated);
+    } else {
+      setGasAmount("");
     }
   };
 
@@ -581,9 +609,29 @@ export default function Dex() {
               <TabsContent value="buy" className="p-6 space-y-6 flex-1">
                 <div className="flex justify-between items-center bg-red-900/10 p-2 rounded border border-red-900/20">
                    <span className="text-xs text-red-400/70 uppercase tracking-wider">Order Type</span>
-                   <div className="flex gap-2 text-xs font-bold text-red-400">
-                      <span className="text-red-100 underline decoration-red-500 underline-offset-4">LIMIT</span>
-                      <span className="opacity-50">MARKET</span>
+                   <div className="flex gap-2">
+                      <button
+                        onClick={() => setOrderType("limit")}
+                        className={`px-3 py-1 text-xs font-bold rounded transition-all ${
+                          orderType === "limit"
+                            ? "bg-red-600 text-white border border-red-500 shadow-[0_0_10px_rgba(220,38,38,0.5)]"
+                            : "text-red-400 hover:bg-red-900/30 border border-transparent"
+                        }`}
+                        data-testid="button-order-type-limit"
+                      >
+                        LIMIT
+                      </button>
+                      <button
+                        onClick={() => setOrderType("market")}
+                        className={`px-3 py-1 text-xs font-bold rounded transition-all ${
+                          orderType === "market"
+                            ? "bg-red-600 text-white border border-red-500 shadow-[0_0_10px_rgba(220,38,38,0.5)]"
+                            : "text-red-400 hover:bg-red-900/30 border border-transparent"
+                        }`}
+                        data-testid="button-order-type-market"
+                      >
+                        MARKET
+                      </button>
                    </div>
                 </div>
 
@@ -599,21 +647,28 @@ export default function Dex() {
                         placeholder="0.00"
                         className="bg-black/50 border-red-900/50 text-right pr-16 text-xl font-mono focus-visible:ring-red-500 focus-visible:border-red-500 h-12 transition-all group-hover:border-red-700"
                         value={gasAmount}
-                        onChange={(e) => setGasAmount(e.target.value)}
+                        onChange={(e) => handleGasAmountChange(e.target.value)}
+                        data-testid="input-gas-amount"
                       />
                       <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
                          <div className="w-px h-4 bg-red-900/50"></div>
                          <span className="text-red-500 text-sm font-bold">GAS</span>
                       </div>
                     </div>
+                    {gasAmount && (
+                      <div className="text-[10px] text-red-400/60 ml-1">
+                        ≈ ${(parseFloat(gasAmount) * 0.0042).toFixed(4)}
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex justify-center relative py-2">
                     <div className="absolute inset-0 flex items-center">
                        <div className="w-full border-t border-red-900/20"></div>
                     </div>
-                    <div className="relative bg-black p-2 rounded-full border border-red-900/30 text-red-500 cursor-pointer hover:bg-red-900/20 hover:scale-110 transition-all">
+                    <div className="relative bg-black p-2 rounded-full border border-red-900/30 text-red-500 cursor-pointer hover:bg-red-900/20 hover:scale-110 transition-all flex flex-col items-center justify-center">
                        <ArrowRightLeft className="w-4 h-4 rotate-90" />
+                       <span className="text-[8px] text-red-500/60 mt-0.5">@ {CURRENT_PRICE.toFixed(4)}</span>
                     </div>
                   </div>
 
@@ -628,13 +683,19 @@ export default function Dex() {
                         placeholder="0.00"
                         className="bg-black/50 border-red-900/50 text-right pr-16 text-xl font-mono focus-visible:ring-red-500 focus-visible:border-red-500 h-12 transition-all group-hover:border-red-700"
                         value={porkAmount}
-                        onChange={(e) => setPorkAmount(e.target.value)}
+                        onChange={(e) => handlePorkAmountChange(e.target.value)}
+                        data-testid="input-pfork-amount"
                       />
                       <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
                          <div className="w-px h-4 bg-red-900/50"></div>
                          <span className="text-red-500 text-sm font-bold">PFORK</span>
                       </div>
                     </div>
+                    {porkAmount && (
+                      <div className="text-[10px] text-red-400/60 ml-1">
+                        ≈ {(parseFloat(porkAmount) / 1000000).toFixed(6)}M PFORK
+                      </div>
+                    )}
                   </div>
 
                   {/* Advanced Order Options */}
