@@ -108,28 +108,38 @@ export function useDepositToken() {
   const [loading, setLoading] = useState(false);
 
   const depositToken = useCallback(async (amount: string, isGas: boolean = false) => {
-    if (!dexContract) throw new Error('Contract not initialized');
+    if (!dexContract) throw new Error('DEX contract not initialized. Please connect wallet.');
     
     setLoading(true);
     try {
       const amountWei = parseUnits(amount, 18);
       
       if (isGas) {
+        console.log(`Depositing ${amount} GAS...`);
         const tx = await dexContract.depositGas({ value: amountWei });
-        await tx.wait();
+        console.log('Gas deposit tx hash:', tx.hash);
+        const receipt = await tx.wait();
+        console.log('Gas deposit confirmed:', receipt);
         return tx;
       } else {
         if (!pforkContract) throw new Error('PFORK contract not initialized');
         
-        // First approve
+        console.log(`Approving ${amount} PFORK for DEX...`);
         const approveTx = await pforkContract.approve(dexContract.target, amountWei);
-        await approveTx.wait();
+        console.log('Approve tx hash:', approveTx.hash);
+        const approveReceipt = await approveTx.wait();
+        console.log('Approval confirmed:', approveReceipt);
         
-        // Then deposit
+        console.log(`Depositing ${amount} PFORK to DEX...`);
         const tx = await dexContract.depositToken(PFORK_TOKEN_ADDRESS, amountWei);
-        await tx.wait();
+        console.log('Deposit tx hash:', tx.hash);
+        const receipt = await tx.wait();
+        console.log('Deposit confirmed:', receipt);
         return tx;
       }
+    } catch (error: any) {
+      console.error('Deposit error:', error);
+      throw new Error(error?.reason || error?.message || 'Deposit failed');
     } finally {
       setLoading(false);
     }
