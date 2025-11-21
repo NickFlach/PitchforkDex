@@ -1,5 +1,4 @@
 import { BrowserProvider, JsonRpcProvider, Contract, parseEther, formatEther, parseUnits, formatUnits, ZeroAddress } from 'ethers';
-import * as ethers from 'ethers';
 import { NEO_X_RPC, NEO_X_CHAIN_ID, RPC_ENDPOINTS } from '@/config';
 
 export let provider = new JsonRpcProvider(NEO_X_RPC, NEO_X_CHAIN_ID);
@@ -131,7 +130,7 @@ export async function fetchTokenMetadata(tokenAddress: string): Promise<TokenMet
         }
       }
       
-      if (implementationAddress && implementationAddress !== ethers.ZeroAddress) {
+      if (implementationAddress && implementationAddress !== ZeroAddress) {
         console.log('Trying implementation address:', implementationAddress);
         const implContract = new Contract(implementationAddress, ERC20_ABI, provider);
         
