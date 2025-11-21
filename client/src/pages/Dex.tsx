@@ -103,6 +103,7 @@ export default function Dex() {
   
   const [porkAmount, setPorkAmount] = useState("");
   const [gasAmount, setGasAmount] = useState("");
+  const [customPrice, setCustomPrice] = useState("0.0040");
   const [depositGasAmount, setDepositGasAmount] = useState("");
   const [depositPforkAmount, setDepositPforkAmount] = useState("");
   const [withdrawGasAmount, setWithdrawGasAmount] = useState("");
@@ -153,6 +154,7 @@ export default function Dex() {
 
   // Handle clicking an ask (seller's order) - user will BUY
   const handleClickAsk = (ask: any) => {
+    setCustomPrice(ask.price.toString());
     setPorkAmount(ask.amount.toString());
     setGasAmount((ask.amount * ask.price).toString());
     setActiveOrderTab("buy");
@@ -161,6 +163,7 @@ export default function Dex() {
 
   // Handle clicking a bid (buyer's order) - user will SELL
   const handleClickBid = (bid: any) => {
+    setCustomPrice(bid.price.toString());
     setPorkAmount(bid.amount.toString());
     setGasAmount((bid.amount * bid.price).toString());
     setActiveOrderTab("sell");
