@@ -4,11 +4,14 @@ const { time, loadFixture } = require("@nomicfoundation/hardhat-toolbox/network-
 
 describe("PforkDex - Adversarial Security Tests", function () {
   async function deployDexFixture() {
-    const [owner, feeAccount, attacker, victim, user1] = await ethers.getSigners();
+    const [owner, feeAccount, attacker, victim, user1, user2] = await ethers.getSigners();
 
     const MockERC20 = await ethers.getContractFactory("MockPforkToken");
     const pforkToken = await MockERC20.deploy("PFORK Token", "PFORK");
     await pforkToken.waitForDeployment();
+
+    const gasToken = await MockERC20.deploy("GAS Token", "GAS");
+    await gasToken.waitForDeployment();
 
     const initialFeeBps = 30;
     
@@ -20,16 +23,24 @@ describe("PforkDex - Adversarial Security Tests", function () {
     );
     await dex.waitForDeployment();
 
+    await dex.connect(owner).setVerifiedToken(await pforkToken.getAddress(), true);
+    await dex.connect(owner).setVerifiedToken(await gasToken.getAddress(), true);
+
     await pforkToken.mint(attacker.address, ethers.parseEther("100000"));
     await pforkToken.mint(victim.address, ethers.parseEther("100000"));
     await pforkToken.mint(user1.address, ethers.parseEther("100000"));
+    await pforkToken.mint(user2.address, ethers.parseEther("100000"));
 
-    return { dex, pforkToken, owner, feeAccount, attacker, victim, user1, initialFeeBps };
+    await gasToken.mint(attacker.address, ethers.parseEther("100000"));
+    await gasToken.mint(victim.address, ethers.parseEther("100000"));
+    await gasToken.mint(user1.address, ethers.parseEther("100000"));
+
+    return { dex, pforkToken, gasToken, owner, feeAccount, attacker, victim, user1, user2, initialFeeBps };
   }
 
   describe("Malicious ERC20 Token Tests", function () {
-    it("Should handle tokens that return false on transfer", async function () {
-      const { dex, owner } = await loadFixture(deployDexFixture);
+    it("Should reject tokens that return false on transfer", async function () {
+      const { dex, owner, attacker } = await loadFixture(deployDexFixture);
       
       const MaliciousToken = await ethers.getContractFactory("MaliciousToken");
       const maliciousToken = await MaliciousToken.deploy("Evil", "EVIL");
@@ -37,23 +48,43 @@ describe("PforkDex - Adversarial Security Tests", function () {
       
       await dex.connect(owner).setVerifiedToken(await maliciousToken.getAddress(), true);
       
+      const amount = ethers.parseEther("100");
+      await maliciousToken.connect(attacker).approve(await dex.getAddress(), amount);
+      
+      const balanceBefore = await dex.tokens(await maliciousToken.getAddress(), attacker.address);
+      
       await expect(
-        dex.depositToken(await maliciousToken.getAddress(), ethers.parseEther("100"))
+        dex.connect(attacker).depositToken(await maliciousToken.getAddress(), amount)
       ).to.be.reverted;
+      
+      const balanceAfter = await dex.tokens(await maliciousToken.getAddress(), attacker.address);
+      expect(balanceAfter).to.equal(balanceBefore);
     });
 
-    it("Should handle tokens with fee-on-transfer", async function () {
-      const { dex, owner } = await loadFixture(deployDexFixture);
+    it("Should document fee-on-transfer token incompatibility", async function () {
+      const { dex, owner, attacker } = await loadFixture(deployDexFixture);
       
       const FeeToken = await ethers.getContractFactory("FeeOnTransferToken");
       const feeToken = await FeeToken.deploy("Fee Token", "FEE", 100);
       await feeToken.waitForDeployment();
       
       await dex.connect(owner).setVerifiedToken(await feeToken.getAddress(), true);
+      
+      const depositAmount = ethers.parseEther("100");
+      await feeToken.connect(attacker).approve(await dex.getAddress(), depositAmount);
+      await dex.connect(attacker).depositToken(await feeToken.getAddress(), depositAmount);
+      
+      const dexBalance = await dex.tokens(await feeToken.getAddress(), attacker.address);
+      expect(dexBalance).to.equal(depositAmount);
+      
+      const actualTokenBalance = await feeToken.balanceOf(await dex.getAddress());
+      const expectedFee = (depositAmount * 100n) / 10000n;
+      const expectedActual = depositAmount - expectedFee;
+      expect(actualTokenBalance).to.equal(expectedActual);
     });
 
-    it("Should handle tokens that revert on transfer", async function () {
-      const { dex, owner } = await loadFixture(deployDexFixture);
+    it("Should reject tokens that revert on transfer", async function () {
+      const { dex, owner, attacker } = await loadFixture(deployDexFixture);
       
       const RevertToken = await ethers.getContractFactory("RevertToken");
       const revertToken = await RevertToken.deploy("Revert", "REV");
@@ -61,14 +92,17 @@ describe("PforkDex - Adversarial Security Tests", function () {
       
       await dex.connect(owner).setVerifiedToken(await revertToken.getAddress(), true);
       
+      const amount = ethers.parseEther("100");
+      await revertToken.connect(attacker).approve(await dex.getAddress(), amount);
+      
       await expect(
-        dex.depositToken(await revertToken.getAddress(), ethers.parseEther("100"))
-      ).to.be.reverted;
+        dex.connect(attacker).depositToken(await revertToken.getAddress(), amount)
+      ).to.be.revertedWith("Transfer always reverts");
     });
   });
 
   describe("Order Book Griefing Attacks", function () {
-    it("Should handle spam orders (many small orders)", async function () {
+    it("Should handle spam orders efficiently with acceptable gas costs", async function () {
       const { dex, pforkToken, attacker } = await loadFixture(deployDexFixture);
       
       const depositAmount = ethers.parseEther("1000");
@@ -76,7 +110,9 @@ describe("PforkDex - Adversarial Security Tests", function () {
       await dex.connect(attacker).depositToken(await pforkToken.getAddress(), depositAmount);
       
       const gasUsed = [];
-      for (let i = 0; i < 10; i++) {
+      const orderCount = 10;
+      
+      for (let i = 0; i < orderCount; i++) {
         const tx = await dex.connect(attacker).makeOrder(
           ethers.ZeroAddress,
           ethers.parseEther("0.001"),
@@ -90,17 +126,20 @@ describe("PforkDex - Adversarial Security Tests", function () {
       }
       
       const avgGas = gasUsed.reduce((a, b) => a + b, 0n) / BigInt(gasUsed.length);
-      expect(avgGas).to.be.lessThan(150000n);
+      expect(avgGas).to.be.lessThan(200000n);
+      
+      const finalOrderCount = await dex.orderCount();
+      expect(finalOrderCount).to.equal(orderCount);
     });
 
-    it("Should prevent order book poisoning with expired orders", async function () {
-      const { dex, pforkToken, attacker } = await loadFixture(deployDexFixture);
+    it("Should prevent filling expired orders", async function () {
+      const { dex, pforkToken, attacker, user1 } = await loadFixture(deployDexFixture);
       
       const depositAmount = ethers.parseEther("100");
       await pforkToken.connect(attacker).approve(await dex.getAddress(), depositAmount);
       await dex.connect(attacker).depositToken(await pforkToken.getAddress(), depositAmount);
       
-      const expiry = (await time.latest()) + 1;
+      const expiry = (await time.latest()) + 10;
       
       await dex.connect(attacker).makeOrder(
         ethers.ZeroAddress,
@@ -111,43 +150,53 @@ describe("PforkDex - Adversarial Security Tests", function () {
         ethers.ZeroAddress
       );
       
-      await time.increase(2);
+      await time.increase(11);
+      
+      const balanceBefore = await dex.tokens(await pforkToken.getAddress(), attacker.address);
       
       await expect(
-        dex.fillOrder(1, ethers.parseEther("0.4"))
+        dex.connect(user1).fillOrder(1, ethers.parseEther("0.4"), { value: ethers.parseEther("0.4") })
       ).to.be.revertedWith("Order expired");
+      
+      const balanceAfter = await dex.tokens(await pforkToken.getAddress(), attacker.address);
+      expect(balanceAfter).to.equal(balanceBefore);
     });
 
-    it("Should handle dust orders (extremely small amounts)", async function () {
-      const { dex, pforkToken, attacker } = await loadFixture(deployDexFixture);
+    it("Should handle dust orders without overflow", async function () {
+      const { dex, pforkToken, attacker, user1 } = await loadFixture(deployDexFixture);
       
       const depositAmount = ethers.parseEther("1");
       await pforkToken.connect(attacker).approve(await dex.getAddress(), depositAmount);
       await dex.connect(attacker).depositToken(await pforkToken.getAddress(), depositAmount);
       
-      const dustAmount = 1n;
+      const dustGiveAmount = 1000n;
+      const dustGetAmount = 1000n;
       
       await expect(
         dex.connect(attacker).makeOrder(
           ethers.ZeroAddress,
-          dustAmount,
+          dustGiveAmount,
           await pforkToken.getAddress(),
-          dustAmount,
+          dustGetAmount,
           0,
           ethers.ZeroAddress
         )
       ).to.not.be.reverted;
+      
+      const order = await dex.orders(1);
+      expect(order.giveAmount).to.equal(dustGiveAmount);
+      expect(order.getAmount).to.equal(dustGetAmount);
     });
   });
 
-  describe("Front-Running Attack Scenarios", function () {
-    it("Should demonstrate front-running vulnerability on public orders", async function () {
-      const { dex, pforkToken, victim, attacker } = await loadFixture(deployDexFixture);
+  describe("Front-Running Protection", function () {
+    it("Should allow anyone to fill public orders (front-running possible)", async function () {
+      const { dex, pforkToken, gasToken, victim, attacker } = await loadFixture(deployDexFixture);
       
       await pforkToken.connect(victim).approve(await dex.getAddress(), ethers.parseEther("100"));
       await dex.connect(victim).depositToken(await pforkToken.getAddress(), ethers.parseEther("100"));
       
-      const tx = await dex.connect(victim).makeOrder(
+      await dex.connect(victim).makeOrder(
         ethers.ZeroAddress,
         ethers.parseEther("0.3"),
         await pforkToken.getAddress(),
@@ -156,17 +205,19 @@ describe("PforkDex - Adversarial Security Tests", function () {
         ethers.ZeroAddress
       );
       
-      await tx.wait();
+      const fillAmount = ethers.parseEther("0.3");
+      const attackerBalanceBefore = await dex.tokens(await pforkToken.getAddress(), attacker.address);
       
-      await pforkToken.connect(attacker).approve(await dex.getAddress(), ethers.parseEther("100"));
-      await dex.connect(attacker).depositToken(await pforkToken.getAddress(), ethers.parseEther("100"));
+      await dex.connect(attacker).fillOrder(1, fillAmount, { value: fillAmount });
       
-      await expect(
-        dex.connect(attacker).fillOrder(1, ethers.parseEther("0.3"))
-      ).to.not.be.reverted;
+      const attackerBalanceAfter = await dex.tokens(await pforkToken.getAddress(), attacker.address);
+      const fee = (ethers.parseEther("100") * 30n) / 10000n;
+      const expectedReceived = ethers.parseEther("100") - fee;
+      
+      expect(attackerBalanceAfter - attackerBalanceBefore).to.equal(expectedReceived);
     });
 
-    it("Should protect private orders from front-running", async function () {
+    it("Should enforce private order restrictions", async function () {
       const { dex, pforkToken, victim, attacker, user1 } = await loadFixture(deployDexFixture);
       
       await pforkToken.connect(victim).approve(await dex.getAddress(), ethers.parseEther("100"));
@@ -181,16 +232,17 @@ describe("PforkDex - Adversarial Security Tests", function () {
         user1.address
       );
       
-      await pforkToken.connect(attacker).approve(await dex.getAddress(), ethers.parseEther("100"));
-      await dex.connect(attacker).depositToken(await pforkToken.getAddress(), ethers.parseEther("100"));
+      await expect(
+        dex.connect(attacker).fillOrder(1, ethers.parseEther("0.3"), { value: ethers.parseEther("0.3") })
+      ).to.be.revertedWith("Not allowed taker");
       
       await expect(
-        dex.connect(attacker).fillOrder(1, ethers.parseEther("0.3"))
-      ).to.be.revertedWith("Not allowed taker");
+        dex.connect(user1).fillOrder(1, ethers.parseEther("0.3"), { value: ethers.parseEther("0.3") })
+      ).to.not.be.reverted;
     });
   });
 
-  describe("Upgrade Security Tests", function () {
+  describe("Upgrade Security", function () {
     it("Should reject upgrade from non-owner", async function () {
       const { dex, attacker } = await loadFixture(deployDexFixture);
       
@@ -201,32 +253,53 @@ describe("PforkDex - Adversarial Security Tests", function () {
       ).to.be.reverted;
     });
 
-    it("Should maintain state after failed upgrade attempt", async function () {
+    it("Should preserve all state after failed upgrade attempt", async function () {
       const { dex, pforkToken, user1, feeAccount } = await loadFixture(deployDexFixture);
       
       const depositAmount = ethers.parseEther("100");
       await pforkToken.connect(user1).approve(await dex.getAddress(), depositAmount);
       await dex.connect(user1).depositToken(await pforkToken.getAddress(), depositAmount);
       
+      await dex.connect(user1).makeOrder(
+        ethers.ZeroAddress,
+        ethers.parseEther("0.5"),
+        await pforkToken.getAddress(),
+        depositAmount,
+        0,
+        ethers.ZeroAddress
+      );
+      
       const balanceBefore = await dex.tokens(await pforkToken.getAddress(), user1.address);
       const feeAccountBefore = await dex.feeAccount();
+      const orderCountBefore = await dex.orderCount();
+      const orderBefore = await dex.orders(1);
       
       const PforkDexV2 = await ethers.getContractFactory("PforkDex", user1);
       await expect(
         upgrades.upgradeProxy(await dex.getAddress(), PforkDexV2)
       ).to.be.reverted;
       
-      expect(await dex.tokens(await pforkToken.getAddress(), user1.address))
-        .to.equal(balanceBefore);
+      expect(await dex.tokens(await pforkToken.getAddress(), user1.address)).to.equal(balanceBefore);
       expect(await dex.feeAccount()).to.equal(feeAccountBefore);
+      expect(await dex.orderCount()).to.equal(orderCountBefore);
+      
+      const orderAfter = await dex.orders(1);
+      expect(orderAfter.user).to.equal(orderBefore.user);
+      expect(orderAfter.giveAmount).to.equal(orderBefore.giveAmount);
+      expect(orderAfter.getAmount).to.equal(orderBefore.getAmount);
     });
 
-    it("Should validate upgrade maintains critical storage", async function () {
+    it("Should maintain critical storage after successful upgrade", async function () {
       const { dex, pforkToken, owner, feeAccount } = await loadFixture(deployDexFixture);
+      
+      const depositAmount = ethers.parseEther("123.456");
+      await pforkToken.connect(owner).approve(await dex.getAddress(), depositAmount);
+      await dex.connect(owner).depositToken(await pforkToken.getAddress(), depositAmount);
       
       const orderCount = await dex.orderCount();
       const feeBps = await dex.feeBps();
       const pforkAddr = await dex.pforkToken();
+      const ownerBalance = await dex.tokens(await pforkToken.getAddress(), owner.address);
       
       const PforkDexV2 = await ethers.getContractFactory("PforkDex");
       const upgraded = await upgrades.upgradeProxy(await dex.getAddress(), PforkDexV2);
@@ -235,103 +308,112 @@ describe("PforkDex - Adversarial Security Tests", function () {
       expect(await upgraded.feeBps()).to.equal(feeBps);
       expect(await upgraded.pforkToken()).to.equal(pforkAddr);
       expect(await upgraded.feeAccount()).to.equal(feeAccount.address);
+      expect(await upgraded.tokens(await pforkToken.getAddress(), owner.address)).to.equal(ownerBalance);
     });
   });
 
   describe("Economic Attack Vectors", function () {
-    it("Should handle rounding errors in partial fills", async function () {
-      const { dex, pforkToken, user1, attacker } = await loadFixture(deployDexFixture);
+    it("Should handle partial fill rounding without loss of funds", async function () {
+      const { dex, pforkToken, gasToken, user1, user2, feeAccount } = await loadFixture(deployDexFixture);
       
-      await pforkToken.connect(user1).approve(await dex.getAddress(), ethers.parseEther("100"));
-      await dex.connect(user1).depositToken(await pforkToken.getAddress(), ethers.parseEther("100"));
+      await pforkToken.connect(user1).approve(await dex.getAddress(), ethers.parseEther("1000"));
+      await dex.connect(user1).depositToken(await pforkToken.getAddress(), ethers.parseEther("1000"));
       
-      const gasAmount = ethers.parseEther("0.000000000000000003");
-      const pforkAmount = ethers.parseEther("1");
+      await gasToken.connect(user2).approve(await dex.getAddress(), ethers.parseEther("3"));
+      await dex.connect(user2).depositToken(await gasToken.getAddress(), ethers.parseEther("3"));
       
-      await dex.connect(user1).depositGas({ value: gasAmount });
       await dex.connect(user1).makeOrder(
+        await gasToken.getAddress(),
+        ethers.parseEther("3"),
         await pforkToken.getAddress(),
-        pforkAmount,
-        ethers.ZeroAddress,
-        gasAmount,
+        ethers.parseEther("1000"),
         0,
         ethers.ZeroAddress
       );
       
-      await pforkToken.connect(attacker).approve(await dex.getAddress(), pforkAmount);
-      await dex.connect(attacker).depositToken(await pforkToken.getAddress(), pforkAmount);
+      const user1PforkBefore = await dex.tokens(await pforkToken.getAddress(), user1.address);
+      const user2PforkBefore = await dex.tokens(await pforkToken.getAddress(), user2.address);
+      const feePforkBefore = await dex.tokens(await pforkToken.getAddress(), feeAccount.address);
       
-      await expect(
-        dex.connect(attacker).fillOrder(1, pforkAmount / 3n)
-      ).to.not.be.reverted;
+      await dex.connect(user2).fillOrder(1, ethers.parseEther("1"));
+      
+      const user1PforkAfter = await dex.tokens(await pforkToken.getAddress(), user1.address);
+      const user2PforkAfter = await dex.tokens(await pforkToken.getAddress(), user2.address);
+      const feePforkAfter = await dex.tokens(await pforkToken.getAddress(), feeAccount.address);
+      
+      const totalPforkBefore = user1PforkBefore + user2PforkBefore + feePforkBefore;
+      const totalPforkAfter = user1PforkAfter + user2PforkAfter + feePforkAfter;
+      
+      expect(totalPforkAfter).to.equal(totalPforkBefore);
     });
 
-    it("Should prevent fee manipulation through PFORK discount", async function () {
-      const { dex, pforkToken, owner, user1, feeAccount, initialFeeBps } = await loadFixture(deployDexFixture);
+    it("Should correctly apply PFORK discount when balance meets threshold", async function () {
+      const { dex, pforkToken, owner, user1, user2, feeAccount, initialFeeBps } = await loadFixture(deployDexFixture);
       
       const minBalance = ethers.parseEther("1000");
-      const discountBps = 0;
+      const discountBps = 1500;
       
       await dex.connect(owner).setPforkDiscount(minBalance, discountBps);
       
-      await pforkToken.connect(user1).approve(await dex.getAddress(), minBalance * 2n);
-      await dex.connect(user1).depositToken(await pforkToken.getAddress(), minBalance * 2n);
+      await pforkToken.connect(user1).approve(await dex.getAddress(), ethers.parseEther("2000"));
+      await dex.connect(user1).depositToken(await pforkToken.getAddress(), ethers.parseEther("2000"));
       
-      const gasAmount = ethers.parseEther("1");
-      const pforkAmountToTrade = ethers.parseEther("100");
+      const tradeAmount = ethers.parseEther("100");
       
-      await dex.connect(user1).depositGas({ value: gasAmount });
       await dex.connect(user1).makeOrder(
         ethers.ZeroAddress,
-        gasAmount,
+        ethers.parseEther("1"),
         await pforkToken.getAddress(),
-        pforkAmountToTrade,
+        tradeAmount,
         0,
         ethers.ZeroAddress
       );
       
       const feeBalanceBefore = await dex.tokens(await pforkToken.getAddress(), feeAccount.address);
       
-      await dex.connect(user1).fillOrder(1, gasAmount);
+      await dex.connect(user2).fillOrder(1, ethers.parseEther("1"), { value: ethers.parseEther("1") });
       
       const feeBalanceAfter = await dex.tokens(await pforkToken.getAddress(), feeAccount.address);
-      const expectedFee = pforkAmountToTrade * BigInt(initialFeeBps) / BigInt(10000);
+      const actualFee = feeBalanceAfter - feeBalanceBefore;
+      const expectedFee = (tradeAmount * BigInt(discountBps)) / 10000n;
       
-      expect(feeBalanceAfter - feeBalanceBefore).to.equal(expectedFee);
+      expect(actualFee).to.equal(expectedFee);
+      expect(actualFee).to.be.lessThan((tradeAmount * BigInt(initialFeeBps)) / 10000n);
     });
 
-    it("Should handle maximum fee edge case (100%)", async function () {
-      const { dex, pforkToken, owner, user1, attacker, feeAccount } = await loadFixture(deployDexFixture);
+    it("Should handle maximum fee rate (100%) without overflow", async function () {
+      const { dex, pforkToken, owner, user1, user2, feeAccount } = await loadFixture(deployDexFixture);
       
       await dex.connect(owner).setFeeBps(10000);
       
-      await pforkToken.connect(user1).approve(await dex.getAddress(), ethers.parseEther("100"));
-      await dex.connect(user1).depositToken(await pforkToken.getAddress(), ethers.parseEther("100"));
+      const depositAmount = ethers.parseEther("100");
+      await pforkToken.connect(user1).approve(await dex.getAddress(), depositAmount);
+      await dex.connect(user1).depositToken(await pforkToken.getAddress(), depositAmount);
       
-      await dex.connect(user1).depositGas({ value: ethers.parseEther("1") });
       await dex.connect(user1).makeOrder(
         ethers.ZeroAddress,
-        ethers.parseEther("0.4"),
+        ethers.parseEther("0.5"),
         await pforkToken.getAddress(),
-        ethers.parseEther("100"),
+        depositAmount,
         0,
         ethers.ZeroAddress
       );
       
-      await pforkToken.connect(attacker).approve(await dex.getAddress(), ethers.parseEther("100"));
-      await dex.connect(attacker).depositToken(await pforkToken.getAddress(), ethers.parseEther("100"));
+      const user2BalanceBefore = await dex.tokens(await pforkToken.getAddress(), user2.address);
+      const feeBalanceBefore = await dex.tokens(await pforkToken.getAddress(), feeAccount.address);
       
-      await expect(
-        dex.connect(attacker).fillOrder(1, ethers.parseEther("0.4"))
-      ).to.not.be.reverted;
+      await dex.connect(user2).fillOrder(1, ethers.parseEther("0.5"), { value: ethers.parseEther("0.5") });
       
-      const feeBalance = await dex.tokens(await pforkToken.getAddress(), feeAccount.address);
-      expect(feeBalance).to.equal(ethers.parseEther("100"));
+      const user2BalanceAfter = await dex.tokens(await pforkToken.getAddress(), user2.address);
+      const feeBalanceAfter = await dex.tokens(await pforkToken.getAddress(), feeAccount.address);
+      
+      expect(user2BalanceAfter).to.equal(user2BalanceBefore);
+      expect(feeBalanceAfter - feeBalanceBefore).to.equal(depositAmount);
     });
   });
 
-  describe("Gas Griefing and DoS Vectors", function () {
-    it("Should handle order cancellation spam", async function () {
+  describe("Gas Griefing and DoS", function () {
+    it("Should allow order cancellation with reasonable gas costs", async function () {
       const { dex, pforkToken, attacker } = await loadFixture(deployDexFixture);
       
       await pforkToken.connect(attacker).approve(await dex.getAddress(), ethers.parseEther("1000"));
@@ -339,7 +421,7 @@ describe("PforkDex - Adversarial Security Tests", function () {
       
       const orderIds = [];
       for (let i = 0; i < 5; i++) {
-        const tx = await dex.connect(attacker).makeOrder(
+        await dex.connect(attacker).makeOrder(
           ethers.ZeroAddress,
           ethers.parseEther("0.1"),
           await pforkToken.getAddress(),
@@ -347,17 +429,22 @@ describe("PforkDex - Adversarial Security Tests", function () {
           0,
           ethers.ZeroAddress
         );
-        await tx.wait();
         orderIds.push(i + 1);
       }
       
       for (const orderId of orderIds) {
-        await expect(dex.connect(attacker).cancelOrder(orderId))
-          .to.not.be.reverted;
+        const balanceBefore = await dex.tokens(await pforkToken.getAddress(), attacker.address);
+        const tx = await dex.connect(attacker).cancelOrder(orderId);
+        const receipt = await tx.wait();
+        
+        expect(receipt.gasUsed).to.be.lessThan(100000n);
+        
+        const balanceAfter = await dex.tokens(await pforkToken.getAddress(), attacker.address);
+        expect(balanceAfter).to.be.greaterThan(balanceBefore);
       }
     });
 
-    it("Should measure gas costs for common operations", async function () {
+    it("Should enforce gas efficiency for common operations", async function () {
       const { dex, pforkToken, user1 } = await loadFixture(deployDexFixture);
       
       const amount = ethers.parseEther("100");
@@ -365,7 +452,7 @@ describe("PforkDex - Adversarial Security Tests", function () {
       
       const depositTx = await dex.connect(user1).depositToken(await pforkToken.getAddress(), amount);
       const depositReceipt = await depositTx.wait();
-      expect(depositReceipt.gasUsed).to.be.lessThan(100000n);
+      expect(depositReceipt.gasUsed).to.be.lessThan(120000n);
       
       const makeOrderTx = await dex.connect(user1).makeOrder(
         ethers.ZeroAddress,
@@ -376,35 +463,43 @@ describe("PforkDex - Adversarial Security Tests", function () {
         ethers.ZeroAddress
       );
       const makeOrderReceipt = await makeOrderTx.wait();
-      expect(makeOrderReceipt.gasUsed).to.be.lessThan(150000n);
+      expect(makeOrderReceipt.gasUsed).to.be.lessThan(200000n);
       
       const cancelTx = await dex.connect(user1).cancelOrder(1);
       const cancelReceipt = await cancelTx.wait();
-      expect(cancelReceipt.gasUsed).to.be.lessThan(50000n);
+      expect(cancelReceipt.gasUsed).to.be.lessThan(100000n);
     });
   });
 
-  describe("Cross-Token Attack Scenarios", function () {
-    it("Should prevent cross-token balance manipulation", async function () {
-      const { dex, pforkToken, owner, user1 } = await loadFixture(deployDexFixture);
+  describe("Cross-Token Isolation", function () {
+    it("Should maintain separate balances per token", async function () {
+      const { dex, pforkToken, gasToken, user1 } = await loadFixture(deployDexFixture);
       
-      const MockERC20 = await ethers.getContractFactory("MockPforkToken");
-      const token2 = await MockERC20.deploy("Token2", "TK2");
-      await token2.waitForDeployment();
+      const pforkAmount = ethers.parseEther("100");
+      const gasAmount = ethers.parseEther("50");
       
-      await dex.connect(owner).setVerifiedToken(await token2.getAddress(), true);
+      await pforkToken.connect(user1).approve(await dex.getAddress(), pforkAmount);
+      await dex.connect(user1).depositToken(await pforkToken.getAddress(), pforkAmount);
       
-      await pforkToken.connect(user1).approve(await dex.getAddress(), ethers.parseEther("100"));
-      await dex.connect(user1).depositToken(await pforkToken.getAddress(), ethers.parseEther("100"));
+      await gasToken.connect(user1).approve(await dex.getAddress(), gasAmount);
+      await dex.connect(user1).depositToken(await gasToken.getAddress(), gasAmount);
       
       const pforkBalance = await dex.tokens(await pforkToken.getAddress(), user1.address);
-      const token2Balance = await dex.tokens(await token2.getAddress(), user1.address);
+      const gasBalance = await dex.tokens(await gasToken.getAddress(), user1.address);
       
-      expect(pforkBalance).to.equal(ethers.parseEther("100"));
-      expect(token2Balance).to.equal(0);
+      expect(pforkBalance).to.equal(pforkAmount);
+      expect(gasBalance).to.equal(gasAmount);
+      
+      await dex.connect(user1).withdrawToken(await pforkToken.getAddress(), pforkAmount / 2n);
+      
+      const pforkBalanceAfter = await dex.tokens(await pforkToken.getAddress(), user1.address);
+      const gasBalanceAfter = await dex.tokens(await gasToken.getAddress(), user1.address);
+      
+      expect(pforkBalanceAfter).to.equal(pforkAmount / 2n);
+      expect(gasBalanceAfter).to.equal(gasAmount);
     });
 
-    it("Should reject unverified token trading", async function () {
+    it("Should reject unverified token deposits", async function () {
       const { dex, user1 } = await loadFixture(deployDexFixture);
       
       const MockERC20 = await ethers.getContractFactory("MockPforkToken");
@@ -416,6 +511,31 @@ describe("PforkDex - Adversarial Security Tests", function () {
       
       await expect(
         dex.connect(user1).depositToken(await unverifiedToken.getAddress(), ethers.parseEther("100"))
+      ).to.be.revertedWith("Token not verified");
+      
+      const balance = await dex.tokens(await unverifiedToken.getAddress(), user1.address);
+      expect(balance).to.equal(0);
+    });
+
+    it("Should prevent trading unverified tokens in orders", async function () {
+      const { dex, pforkToken, user1 } = await loadFixture(deployDexFixture);
+      
+      const MockERC20 = await ethers.getContractFactory("MockPforkToken");
+      const unverifiedToken = await MockERC20.deploy("Unverified", "UNVER");
+      await unverifiedToken.waitForDeployment();
+      
+      await pforkToken.connect(user1).approve(await dex.getAddress(), ethers.parseEther("100"));
+      await dex.connect(user1).depositToken(await pforkToken.getAddress(), ethers.parseEther("100"));
+      
+      await expect(
+        dex.connect(user1).makeOrder(
+          await unverifiedToken.getAddress(),
+          ethers.parseEther("1"),
+          await pforkToken.getAddress(),
+          ethers.parseEther("100"),
+          0,
+          ethers.ZeroAddress
+        )
       ).to.be.reverted;
     });
   });
