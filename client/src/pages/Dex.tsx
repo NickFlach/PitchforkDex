@@ -146,6 +146,53 @@ export default function Dex() {
     setTabsValue("sell");
   };
 
+  // Auto-fill matching orders after placing a new order
+  const autoFillMatches = async (
+    isBuyOrder: boolean,
+    porkAmount: number,
+    gasAmount: number,
+    allOrders: any[]
+  ) => {
+    if (!address || allOrders.length === 0) return;
+
+    const myPrice = gasAmount / porkAmount; // GAS per PFORK
+    let remainingAmount = porkAmount;
+
+    for (const order of allOrders) {
+      if (remainingAmount <= 0) break;
+
+      // Skip own orders
+      if (order.trader.toLowerCase() === address.toLowerCase()) continue;
+
+      const orderPrice = order.price;
+      const orderAmount = order.amount;
+
+      // BUY order: match against SELL orders (ask) at price <= my price
+      if (isBuyOrder && !order.isSell && orderPrice <= myPrice) {
+        const fillAmount = Math.min(remainingAmount, orderAmount);
+        try {
+          console.log(`Auto-filling SELL order ${order.id} for ${fillAmount} PFORK`);
+          await contractFillOrder(order.id, fillAmount.toString());
+          remainingAmount -= fillAmount;
+        } catch (error) {
+          console.log(`Failed to fill order ${order.id}:`, error);
+        }
+      }
+
+      // SELL order: match against BUY orders (bid) at price >= my price
+      if (!isBuyOrder && order.isSell && orderPrice >= myPrice) {
+        const fillAmount = Math.min(remainingAmount, orderAmount);
+        try {
+          console.log(`Auto-filling BUY order ${order.id} for ${fillAmount} PFORK`);
+          await contractFillOrder(order.id, fillAmount.toString());
+          remainingAmount -= fillAmount;
+        } catch (error) {
+          console.log(`Failed to fill order ${order.id}:`, error);
+        }
+      }
+    }
+  };
+
   // Auto-connect only once on mount if not already connecting
   useEffect(() => {
     if (!isConnected && !isConnecting && !address) {
@@ -330,11 +377,14 @@ export default function Dex() {
     try {
       console.log(`Placing ${activeOrderTab} order: ${gasAmount} GAS for ${porkAmount} PFORK`);
       
+      const isBuyOrder = activeOrderTab === "buy";
+      const porkNum = parseFloat(porkAmount);
+      const gasNum = parseFloat(gasAmount);
+      
       if (orderType === "limit") {
         // Limit order: place maker order
         // For BUY: Get PFORK, Give GAS
         // For SELL: Get GAS, Give PFORK
-        const isBuyOrder = activeOrderTab === "buy";
         
         await contractMakeOrder(
           isBuyOrder ? PFORK_TOKEN_ADDRESS : NATIVE_GAS,  // tokenGet
@@ -344,13 +394,51 @@ export default function Dex() {
           0,                        // expiry
           isPrivateOrder ? privateTakerAddress : '0x0000000000000000000000000000000000000000'
         );
+
+        // Wait a moment and then auto-fill matching orders
+        await new Promise(r => setTimeout(r, 1500));
+        
+        // Fetch fresh order book to find matches
+        if (provider) {
+          const { DEX_CONTRACT_ADDRESS } = await import('@/config');
+          const { DEX_ABI } = await import('@/lib/contracts');
+          const { Contract } = await import('ethers');
+          
+          try {
+            const contract = new Contract(DEX_CONTRACT_ADDRESS, DEX_ABI, provider);
+            const count = await contract.orderCount();
+            
+            const orderPromises = [];
+            const start = Math.max(1, Number(count) - 49);
+            for (let i = start; i <= Number(count); i++) {
+              orderPromises.push(contract.orders(i));
+            }
+            
+            const fetchedOrders = await Promise.all(orderPromises);
+            const orders = fetchedOrders.map((order, idx) => ({
+              id: start + idx,
+              trader: order.trader,
+              tokenGet: order.tokenGet,
+              amountGet: formatUnits(order.amountGet, 18),
+              tokenGive: order.tokenGive,
+              amountGive: formatUnits(order.amountGive, 18),
+              isSell: order.tokenGive === PFORK_TOKEN_ADDRESS,
+              isBuy: order.tokenGet === PFORK_TOKEN_ADDRESS,
+              price: parseFloat(formatUnits(order.amountGive, 18)) / parseFloat(formatUnits(order.amountGet, 18)) || 0,
+            }));
+
+            // Auto-fill matching orders
+            await autoFillMatches(isBuyOrder, porkNum, gasNum, orders);
+          } catch (e) {
+            console.log('Auto-fill failed:', e);
+          }
+        }
+
       } else {
         // Market order: fill an existing order from the book
-        // For now, use the first ask from order book (simulated)
         if (ORDER_BOOK.asks.length > 0) {
           const firstAsk = ORDER_BOOK.asks[0];
           console.log(`Filling market order at price ${firstAsk.price}`);
-          // In production, would need real order IDs from chain
           toast({
             title: "Market Order",
             description: "Market orders will fill against best available prices",
