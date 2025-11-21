@@ -103,7 +103,6 @@ export default function Dex() {
   
   const [porkAmount, setPorkAmount] = useState("");
   const [gasAmount, setGasAmount] = useState("");
-  const [customPrice, setCustomPrice] = useState("0.0040");
   const [depositGasAmount, setDepositGasAmount] = useState("");
   const [depositPforkAmount, setDepositPforkAmount] = useState("");
   const [withdrawGasAmount, setWithdrawGasAmount] = useState("");
@@ -125,8 +124,14 @@ export default function Dex() {
   // Track current tabs value for programmatic control
   const [tabsValue, setTabsValue] = useState("deposit");
   
-  // Current market price
-  const CURRENT_PRICE = parseFloat(customPrice) || 0.0040;
+  // Current market price calculated from actual market action (last trade price)
+  const CURRENT_PRICE = useMemo(() => {
+    if (tradeHistoryData && tradeHistoryData.length > 0) {
+      const lastTrade = tradeHistoryData[0];
+      return lastTrade.price || 0.0040;
+    }
+    return 0.0040;
+  }, [tradeHistoryData]);
 
   // Calculate total trading volume
   const totalVolume = useMemo(() => {
@@ -148,7 +153,6 @@ export default function Dex() {
 
   // Handle clicking an ask (seller's order) - user will BUY
   const handleClickAsk = (ask: any) => {
-    setCustomPrice(ask.price.toString());
     setPorkAmount(ask.amount.toString());
     setGasAmount((ask.amount * ask.price).toString());
     setActiveOrderTab("buy");
@@ -157,7 +161,6 @@ export default function Dex() {
 
   // Handle clicking a bid (buyer's order) - user will SELL
   const handleClickBid = (bid: any) => {
-    setCustomPrice(bid.price.toString());
     setPorkAmount(bid.amount.toString());
     setGasAmount((bid.amount * bid.price).toString());
     setActiveOrderTab("sell");
@@ -249,7 +252,7 @@ export default function Dex() {
   // Auto-calculate PFORK amount based on GAS input
   const handleGasAmountChange = (value: string) => {
     setGasAmount(value);
-    if (value && !isNaN(parseFloat(value))) {
+    if (value && !isNaN(parseFloat(value)) && CURRENT_PRICE > 0) {
       const calculated = (parseFloat(value) / CURRENT_PRICE).toString();
       setPorkAmount(calculated);
     } else {
