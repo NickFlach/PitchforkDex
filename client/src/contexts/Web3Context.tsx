@@ -26,28 +26,23 @@ export function Web3Provider({ children }: { children: ReactNode }) {
   const [dexContract, setDexContract] = useState<Contract | null>(null);
   const [pforkContract, setPforkContract] = useState<Contract | null>(null);
   const [selectedRpc, setSelectedRpc] = useState<string>(DEFAULT_RPC);
-  const [hasUserDisconnected, setHasUserDisconnected] = useState(false);
 
   const disconnect = () => {
     setProvider(null);
     setAddress(null);
     setDexContract(null);
     setPforkContract(null);
-    setHasUserDisconnected(true);
   };
 
   useEffect(() => {
-    // Listen for account changes
+    // Only listen for MetaMask events, don't auto-connect on page load
     if (typeof window.ethereum !== 'undefined') {
       const handleAccountsChanged = async (accounts: string[]) => {
         if (accounts.length === 0) {
-          setProvider(null);
-          setAddress(null);
-          setDexContract(null);
-          setPforkContract(null);
-          setHasUserDisconnected(true);
-        } else if (address && address !== accounts[0]) {
-          // Account changed - reconnect with new account
+          // User disconnected in MetaMask
+          disconnect();
+        } else if (address && address.toLowerCase() !== accounts[0].toLowerCase()) {
+          // User switched account in MetaMask while we're connected
           const browserProvider = new BrowserProvider(window.ethereum);
           setProvider(browserProvider);
           setAddress(accounts[0]);
@@ -56,6 +51,7 @@ export function Web3Provider({ children }: { children: ReactNode }) {
             const signer = await browserProvider.getSigner();
             setDexContract(new Contract(DEX_CONTRACT_ADDRESS, DEX_ABI, signer));
             setPforkContract(new Contract(PFORK_TOKEN_ADDRESS, ERC20_ABI, signer));
+            console.log('Switched to account:', accounts[0]);
           } catch (error) {
             console.error('Failed to update contracts on account change:', error);
           }
@@ -70,6 +66,7 @@ export function Web3Provider({ children }: { children: ReactNode }) {
 
       return () => {
         window.ethereum?.removeListener('accountsChanged', handleAccountsChanged);
+        window.ethereum?.removeListener('chainChanged', () => {});
       };
     }
   }, [address]);
@@ -82,10 +79,11 @@ export function Web3Provider({ children }: { children: ReactNode }) {
         const signer = await browserProvider.getSigner();
         const addr = await signer.getAddress();
         
+        console.log('Connected to wallet:', addr);
+        
         setProvider(browserProvider);
         setAddress(addr);
         setSelectedRpc(rpc);
-        setHasUserDisconnected(false);
         
         // Initialize contracts
         setDexContract(new Contract(DEX_CONTRACT_ADDRESS, DEX_ABI, signer));
