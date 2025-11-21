@@ -14,22 +14,34 @@ export function useDexBalances() {
     
     setLoading(true);
     try {
-      // Use provider.call for raw contract calls
       const { DEX_CONTRACT_ADDRESS } = await import('@/config');
       const { DEX_ABI } = await import('@/lib/contracts');
       const { Contract } = await import('ethers');
       
       const contract = new Contract(DEX_CONTRACT_ADDRESS, DEX_ABI, provider);
       
+      console.log('Fetching balances for address:', address);
+      console.log('DEX Contract address:', DEX_CONTRACT_ADDRESS);
+      
+      // Check if contract is deployed
+      const code = await provider.getCode(DEX_CONTRACT_ADDRESS);
+      if (code === '0x') {
+        console.error('DEX contract not deployed at', DEX_CONTRACT_ADDRESS);
+        throw new Error(`Contract not deployed at ${DEX_CONTRACT_ADDRESS.slice(0,10)}...`);
+      }
+      
       const [pfork, gas] = await Promise.all([
         contract.tokens(PFORK_TOKEN_ADDRESS, address),
         contract.tokens(NATIVE_GAS, address),
       ]);
       
+      console.log('Balances fetched - PFORK:', pfork.toString(), 'GAS:', gas.toString());
       setPforkBalance(formatUnits(pfork, 18));
       setGasBalance(formatUnits(gas, 18));
-    } catch (error) {
-      console.error('Failed to fetch balances:', error);
+    } catch (error: any) {
+      console.error('Failed to fetch balances:', error?.message || error);
+      setPforkBalance('0');
+      setGasBalance('0');
     } finally {
       setLoading(false);
     }
@@ -104,46 +116,68 @@ export function useFillOrder() {
 }
 
 export function useDepositToken() {
-  const { dexContract, pforkContract } = useWeb3();
+  const { dexContract, pforkContract, provider } = useWeb3();
   const [loading, setLoading] = useState(false);
 
   const depositToken = useCallback(async (amount: string, isGas: boolean = false) => {
     if (!dexContract) throw new Error('DEX contract not initialized. Please connect wallet.');
+    if (!provider) throw new Error('Provider not initialized.');
     
     setLoading(true);
     try {
+      // Verify contract is deployed
+      const code = await provider.getCode(dexContract.target);
+      if (code === '0x') {
+        throw new Error(`DEX contract not deployed at ${dexContract.target}`);
+      }
+      
       const amountWei = parseUnits(amount, 18);
       
       if (isGas) {
-        console.log(`Depositing ${amount} GAS...`);
-        const tx = await dexContract.depositGas({ value: amountWei });
+        console.log(`Depositing ${amount} GAS to ${dexContract.target}...`);
+        console.log('Amount in wei:', amountWei.toString());
+        
+        const tx = await dexContract.depositGas({ value: amountWei, gasLimit: 150000 });
         console.log('Gas deposit tx hash:', tx.hash);
         const receipt = await tx.wait();
         console.log('Gas deposit confirmed:', receipt);
+        
+        if (!receipt) {
+          throw new Error('Transaction failed or was reverted');
+        }
         return tx;
       } else {
         if (!pforkContract) throw new Error('PFORK contract not initialized');
         
-        console.log(`Approving ${amount} PFORK for DEX...`);
+        console.log(`Approving ${amount} PFORK for DEX at ${dexContract.target}...`);
         const approveTx = await pforkContract.approve(dexContract.target, amountWei);
         console.log('Approve tx hash:', approveTx.hash);
         const approveReceipt = await approveTx.wait();
         console.log('Approval confirmed:', approveReceipt);
         
+        if (!approveReceipt) {
+          throw new Error('Approval failed or was reverted');
+        }
+        
         console.log(`Depositing ${amount} PFORK to DEX...`);
-        const tx = await dexContract.depositToken(PFORK_TOKEN_ADDRESS, amountWei);
+        const tx = await dexContract.depositToken(PFORK_TOKEN_ADDRESS, amountWei, { gasLimit: 200000 });
         console.log('Deposit tx hash:', tx.hash);
         const receipt = await tx.wait();
         console.log('Deposit confirmed:', receipt);
+        
+        if (!receipt) {
+          throw new Error('Deposit transaction failed or was reverted');
+        }
         return tx;
       }
     } catch (error: any) {
       console.error('Deposit error:', error);
-      throw new Error(error?.reason || error?.message || 'Deposit failed');
+      const errorMsg = error?.reason || error?.message || error?.shortMessage || 'Deposit failed';
+      throw new Error(errorMsg);
     } finally {
       setLoading(false);
     }
-  }, [dexContract, pforkContract]);
+  }, [dexContract, pforkContract, provider]);
 
   return { depositToken, loading };
 }
