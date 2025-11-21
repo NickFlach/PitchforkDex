@@ -177,16 +177,23 @@ export default function Dex() {
     gasAmount: number,
     allOrders: any[]
   ) => {
-    if (!address || allOrders.length === 0) return;
+    if (!address || allOrders.length === 0) {
+      console.log('Auto-fill skipped - no address or orders:', !address, allOrders.length);
+      return;
+    }
 
     const myPrice = gasAmount / porkAmount; // GAS per PFORK
     let remainingAmount = porkAmount;
+    console.log(`Auto-matching: ${isBuyOrder ? 'BUY' : 'SELL'} order at price ${myPrice.toFixed(4)}, amount ${remainingAmount}`);
 
     for (const order of allOrders) {
-      if (remainingAmount <= 0) break;
+      if (remainingAmount <= 0.0001) break;
 
       // Skip own orders
-      if (order.trader.toLowerCase() === address.toLowerCase()) continue;
+      if (order.trader.toLowerCase() === address.toLowerCase()) {
+        console.log(`Skipping own order ${order.id}`);
+        continue;
+      }
 
       const orderPrice = order.price;
       const orderAmount = parseFloat(order.amountGet);
@@ -194,27 +201,32 @@ export default function Dex() {
       // BUY order: match against SELL orders (asks) at price <= my price
       if (isBuyOrder && order.isSell && orderPrice <= myPrice) {
         const fillAmount = Math.min(remainingAmount, orderAmount);
-        try {
-          console.log(`Auto-filling ask order ${order.id} for ${fillAmount} PFORK at ${orderPrice}`);
-          await contractFillOrder(order.id, fillAmount.toString());
-          remainingAmount -= fillAmount;
-        } catch (error) {
-          console.log(`Failed to fill order ${order.id}:`, error);
+        if (fillAmount > 0.0001) {
+          try {
+            console.log(`Auto-filling SELL order ${order.id} with ${fillAmount.toFixed(4)} PFORK at ${orderPrice.toFixed(4)}`);
+            await contractFillOrder(order.id, fillAmount.toString());
+            remainingAmount -= fillAmount;
+          } catch (error) {
+            console.error(`Failed to fill order ${order.id}:`, error);
+          }
         }
       }
 
       // SELL order: match against BUY orders (bids) at price >= my price
-      if (!isBuyOrder && !order.isSell && orderPrice >= myPrice) {
+      if (!isBuyOrder && order.isBuy && orderPrice >= myPrice) {
         const fillAmount = Math.min(remainingAmount, orderAmount);
-        try {
-          console.log(`Auto-filling bid order ${order.id} for ${fillAmount} PFORK at ${orderPrice}`);
-          await contractFillOrder(order.id, fillAmount.toString());
-          remainingAmount -= fillAmount;
-        } catch (error) {
-          console.log(`Failed to fill order ${order.id}:`, error);
+        if (fillAmount > 0.0001) {
+          try {
+            console.log(`Auto-filling BUY order ${order.id} with ${fillAmount.toFixed(4)} PFORK at ${orderPrice.toFixed(4)}`);
+            await contractFillOrder(order.id, fillAmount.toString());
+            remainingAmount -= fillAmount;
+          } catch (error) {
+            console.error(`Failed to fill order ${order.id}:`, error);
+          }
         }
       }
     }
+    console.log(`Auto-fill complete. Remaining: ${remainingAmount.toFixed(4)} PFORK`);
   };
 
   // Auto-connect only once on mount if not already connecting
@@ -439,17 +451,34 @@ export default function Dex() {
             }
             
             const fetchedOrders = await Promise.all(orderPromises);
-            const orders = fetchedOrders.map((order, idx) => ({
-              id: start + idx,
-              trader: order.trader,
-              tokenGet: order.tokenGet,
-              amountGet: formatUnits(order.amountGet, 18),
-              tokenGive: order.tokenGive,
-              amountGive: formatUnits(order.amountGive, 18),
-              isSell: order.tokenGive === PFORK_TOKEN_ADDRESS,
-              isBuy: order.tokenGet === PFORK_TOKEN_ADDRESS,
-              price: parseFloat(formatUnits(order.amountGive, 18)) / parseFloat(formatUnits(order.amountGet, 18)) || 0,
-            }));
+            const orders = fetchedOrders.map((order, idx) => {
+              const isBuy = order.tokenGet === PFORK_TOKEN_ADDRESS;
+              const isSell = order.tokenGive === PFORK_TOKEN_ADDRESS;
+              const amountGet = parseFloat(formatUnits(order.amountGet, 18));
+              const amountGive = parseFloat(formatUnits(order.amountGive, 18));
+              
+              // Price is always GAS per PFORK
+              let price = 0;
+              if (isBuy) {
+                // BUY: Getting PFORK, Giving GAS → price = GAS / PFORK
+                price = amountGive / amountGet;
+              } else if (isSell) {
+                // SELL: Getting GAS, Giving PFORK → price = GAS / PFORK
+                price = amountGet / amountGive;
+              }
+              
+              return {
+                id: start + idx,
+                trader: order.trader,
+                tokenGet: order.tokenGet,
+                amountGet: amountGet.toString(),
+                tokenGive: order.tokenGive,
+                amountGive: amountGive.toString(),
+                isSell,
+                isBuy,
+                price: isNaN(price) ? 0 : price,
+              };
+            });
 
             // Auto-fill matching orders
             await autoFillMatches(isBuyOrder, porkNum, gasNum, orders);
