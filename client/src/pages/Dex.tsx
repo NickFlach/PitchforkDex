@@ -100,6 +100,7 @@ export default function Dex() {
   
   const [porkAmount, setPorkAmount] = useState("");
   const [gasAmount, setGasAmount] = useState("");
+  const [customPrice, setCustomPrice] = useState("0.0040");
   const [depositGasAmount, setDepositGasAmount] = useState("");
   const [depositPforkAmount, setDepositPforkAmount] = useState("");
   const [withdrawGasAmount, setWithdrawGasAmount] = useState("");
@@ -116,7 +117,7 @@ export default function Dex() {
   const [orderType, setOrderType] = useState<"limit" | "market">("limit");
   
   // Current market price
-  const CURRENT_PRICE = 0.0040;
+  const CURRENT_PRICE = parseFloat(customPrice) || 0.0040;
 
   // Auto-connect only once on mount if not already connecting
   useEffect(() => {
@@ -804,7 +805,24 @@ export default function Dex() {
               
               {/* Buy/Sell Tab Contents */}
               <TabsContent value="buy" className="p-6 space-y-6 flex-1">
-                <div className="flex justify-between items-center bg-red-900/10 p-2 rounded border border-red-900/20">
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <label className="text-xs text-red-400/70 uppercase font-bold">Price (GAS per PFORK)</label>
+                    <div className="relative">
+                      <Input 
+                        type="number" 
+                        placeholder="0.0040"
+                        step="0.0001"
+                        className="bg-black/50 border-red-900/50 text-right pr-12 text-sm font-mono focus-visible:ring-red-500 focus-visible:border-red-500 h-10"
+                        value={customPrice}
+                        onChange={(e) => setCustomPrice(e.target.value)}
+                        data-testid="input-price"
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-red-500 text-xs font-bold">GAS</span>
+                    </div>
+                  </div>
+
+                  <div className="flex justify-between items-center bg-red-900/10 p-2 rounded border border-red-900/20">
                    <span className="text-xs text-red-400/70 uppercase tracking-wider">Order Type</span>
                    <div className="flex gap-2">
                       <button
@@ -830,6 +848,7 @@ export default function Dex() {
                         MARKET
                       </button>
                    </div>
+                </div>
                 </div>
 
                 <div className="space-y-4">
@@ -963,9 +982,24 @@ export default function Dex() {
 
               <TabsContent value="sell" className="p-6 space-y-6 flex-1">
                 <div className="space-y-4">
+                  <div className="space-y-2">
+                    <label className="text-xs text-red-400/70 uppercase font-bold">Price (GAS per PFORK)</label>
+                    <div className="relative">
+                      <Input 
+                        type="number" 
+                        placeholder="0.0040"
+                        step="0.0001"
+                        className="bg-black/50 border-red-900/50 text-right pr-12 text-sm font-mono focus-visible:ring-red-500 focus-visible:border-red-500 h-10"
+                        value={customPrice}
+                        onChange={(e) => setCustomPrice(e.target.value)}
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-red-500 text-xs font-bold">GAS</span>
+                    </div>
+                  </div>
+
                   <div className="space-y-2 group">
                     <div className="flex justify-between text-[10px] text-red-400/70 uppercase font-bold">
-                      <span>Sell</span>
+                      <span>Sell Amount</span>
                       <span>Bal: {parseFloat(pforkBalance).toFixed(2)} PFORK</span>
                     </div>
                     <div className="relative">
@@ -974,17 +1008,37 @@ export default function Dex() {
                         placeholder="0.00"
                         className="bg-black/50 border-red-900/50 text-right pr-16 text-xl font-mono focus-visible:ring-red-500 focus-visible:border-red-500 h-12 transition-all group-hover:border-red-700"
                         value={porkAmount}
-                        onChange={(e) => setPorkAmount(e.target.value)}
+                        onChange={(e) => handlePorkAmountChange(e.target.value)}
                       />
                       <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
                          <div className="w-px h-4 bg-red-900/50"></div>
                          <span className="text-red-500 text-sm font-bold">PFORK</span>
                       </div>
                     </div>
+                    {porkAmount && (
+                      <div className="text-[10px] text-red-400/60 ml-1">
+                        ≈ {(parseFloat(gasAmount) * 0.0042).toFixed(4)} USD
+                      </div>
+                    )}
                   </div>
 
-                  <Button className="w-full bg-gradient-to-r from-red-700 to-red-600 hover:from-red-600 hover:to-red-500 text-white font-heading text-xl tracking-[0.2em] py-8 shadow-[0_0_20px_rgba(220,38,38,0.4)] hover:shadow-[0_0_30px_rgba(220,38,38,0.6)] transition-all border border-red-500/20 group relative overflow-hidden">
-                    <span className="relative z-10">PLACE SELL</span>
+                  <div className="flex justify-center relative py-2">
+                    <div className="absolute inset-0 flex items-center">
+                       <div className="w-full border-t border-red-900/20"></div>
+                    </div>
+                    <div className="relative bg-black p-2 rounded-full border border-red-900/30 text-red-500 text-[10px] text-red-500/60">
+                       ≈ {gasAmount ? parseFloat(gasAmount).toFixed(4) : "0.00"} GAS
+                    </div>
+                  </div>
+
+                  <Button 
+                    onClick={handlePlaceOrder}
+                    disabled={makeOrderLoading || !gasAmount || !porkAmount}
+                    className="w-full bg-gradient-to-r from-red-700 to-red-600 hover:from-red-600 hover:to-red-500 text-white font-heading text-xl tracking-[0.2em] py-8 shadow-[0_0_20px_rgba(220,38,38,0.4)] hover:shadow-[0_0_30px_rgba(220,38,38,0.6)] transition-all border border-red-500/20 group relative overflow-hidden disabled:opacity-50 disabled:cursor-not-allowed"
+                    data-testid="button-place-sell"
+                  >
+                    <span className="relative z-10">{makeOrderLoading ? "PROCESSING..." : "PLACE SELL"}</span>
+                    <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 mix-blend-overlay" />
                   </Button>
                 </div>
               </TabsContent>
