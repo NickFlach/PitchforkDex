@@ -202,16 +202,16 @@ contract PforkDex is
             require(verifiedTokens[_token], "Token not verified");
         }
 
-        // Check actual balance received (protects against fee-on-transfer tokens)
+        // Reject fee-on-transfer tokens: we require exact amount received
         uint256 balanceBefore = IERC20Upgradeable(_token).balanceOf(address(this));
         IERC20Upgradeable(_token).safeTransferFrom(msg.sender, address(this), _amount);
         uint256 balanceAfter = IERC20Upgradeable(_token).balanceOf(address(this));
         uint256 actualReceived = balanceAfter - balanceBefore;
 
-        require(actualReceived > 0, "No tokens received");
-        tokens[_token][msg.sender] += actualReceived;
+        require(actualReceived == _amount, "Fee-on-transfer tokens not supported");
+        tokens[_token][msg.sender] += _amount;
 
-        emit Deposit(_token, msg.sender, actualReceived, tokens[_token][msg.sender]);
+        emit Deposit(_token, msg.sender, _amount, tokens[_token][msg.sender]);
     }
 
     /**

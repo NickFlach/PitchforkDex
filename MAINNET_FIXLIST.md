@@ -8,31 +8,35 @@
 
 ## 🔴 CRITICAL - Address Immediately
 
-### 1. Fee-on-Transfer Token Vulnerability
-**Issue**: The DEX doesn't verify actual token amounts received vs. expected amounts.
+### 1. Fee-on-Transfer Token Vulnerability ✅ FIXED
+**Issue**: The DEX didn't verify actual token amounts received vs. expected amounts.
 
-**Impact**: If a user deposits a fee-on-transfer token (e.g., token charges 1% on transfers):
+**Impact**: If a user deposited a fee-on-transfer token (e.g., token charges 1% on transfers):
 - User deposits 100 tokens, but DEX only receives 99 tokens
 - DEX credits user with 100 tokens
 - Creates accounting mismatch that can be exploited
 
-**Current Code**: `PforkDex.sol` - `depositToken()` function
+**Original Code**: `PforkDex.sol` - `depositToken()` function
 ```solidity
-// Current: Assumes full amount arrives
+// Original: Assumed full amount arrives
 tokens[_token][msg.sender] += _amount;
 ```
 
-**Fix Required**:
+**Fix Implemented** (lines 208-217):
 ```solidity
-// Check actual balance change
-uint256 balanceBefore = IERC20(_token).balanceOf(address(this));
-IERC20(_token).transferFrom(msg.sender, address(this), _amount);
-uint256 balanceAfter = IERC20(_token).balanceOf(address(this));
+// Reject fee-on-transfer tokens entirely
+uint256 balanceBefore = IERC20Upgradeable(_token).balanceOf(address(this));
+IERC20Upgradeable(_token).safeTransferFrom(msg.sender, address(this), _amount);
+uint256 balanceAfter = IERC20Upgradeable(_token).balanceOf(address(this));
 uint256 actualReceived = balanceAfter - balanceBefore;
-tokens[_token][msg.sender] += actualReceived;
+
+require(actualReceived == _amount, "Fee-on-transfer tokens not supported");
+tokens[_token][msg.sender] += _amount;
 ```
 
-**Test Coverage**: Documented but not enforced (see `PforkDex.security.test.js` line 45)
+**Status**: ✅ Fixed - fee-on-transfer tokens are explicitly rejected
+
+**Test Coverage**: ⚠️ Should add test with fee-on-transfer token to verify rejection
 
 ---
 

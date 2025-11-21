@@ -61,26 +61,35 @@ describe("PforkDex - Adversarial Security Tests", function () {
       expect(balanceAfter).to.equal(balanceBefore);
     });
 
-    it("Should document fee-on-transfer token incompatibility", async function () {
+    it("Should reject fee-on-transfer tokens", async function () {
       const { dex, owner, attacker } = await loadFixture(deployDexFixture);
       
       const FeeToken = await ethers.getContractFactory("FeeOnTransferToken");
       const feeToken = await FeeToken.deploy("Fee Token", "FEE", 100);
       await feeToken.waitForDeployment();
       
-      await dex.connect(owner).setVerifiedToken(await feeToken.getAddress(), true);
+      await dex.connect(owner).verifyToken(await feeToken.getAddress(), true);
       
       const depositAmount = ethers.parseEther("100");
       await feeToken.connect(attacker).approve(await dex.getAddress(), depositAmount);
-      await dex.connect(attacker).depositToken(await feeToken.getAddress(), depositAmount);
       
-      const dexBalance = await dex.tokens(await feeToken.getAddress(), attacker.address);
-      expect(dexBalance).to.equal(depositAmount);
+      await expect(
+        dex.connect(attacker).depositToken(await feeToken.getAddress(), depositAmount)
+      ).to.be.revertedWith("Fee-on-transfer tokens not supported");
+    });
+
+    it("Should allow standard ERC20 deposits after fee-on-transfer guard", async function () {
+      const { dex, pforkToken, user1 } = await loadFixture(deployDexFixture);
       
-      const actualTokenBalance = await feeToken.balanceOf(await dex.getAddress());
-      const expectedFee = (depositAmount * 100n) / 10000n;
-      const expectedActual = depositAmount - expectedFee;
-      expect(actualTokenBalance).to.equal(expectedActual);
+      const depositAmount = ethers.parseEther("50");
+      await pforkToken.connect(user1).approve(await dex.getAddress(), depositAmount);
+      
+      await expect(
+        dex.connect(user1).depositToken(await pforkToken.getAddress(), depositAmount)
+      ).to.not.be.reverted;
+      
+      const balance = await dex.tokens(await pforkToken.getAddress(), user1.address);
+      expect(balance).to.equal(depositAmount);
     });
 
     it("Should reject tokens that revert on transfer", async function () {
