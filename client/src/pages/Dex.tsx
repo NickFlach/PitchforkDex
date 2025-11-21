@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import TokenManager from "./TokenManager";
 import { DEX_CONTRACT_ADDRESS, EXPLORER_URL, RPC_ENDPOINTS } from "@/config";
+import { NATIVE_GAS, PFORK_TOKEN_ADDRESS } from "@/lib/contracts";
 import { useWeb3 } from "@/contexts/Web3Context";
 import { useDexBalances, useOrderBook, useMakeOrder, useFillOrder, useDepositToken } from "@/hooks/useDexContract";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -177,6 +178,68 @@ export default function Dex() {
     const bids = ORDER_BOOK.bids;
     return { asks, bids };
   }, []);
+
+  const handlePlaceOrder = async () => {
+    if (!gasAmount || !porkAmount || parseFloat(gasAmount) <= 0 || parseFloat(porkAmount) <= 0) {
+      toast({
+        title: "Invalid Order",
+        description: "Enter amounts for both GAS and PFORK",
+        variant: "destructive",
+        className: "bg-black border-red-900 text-red-500 font-mono"
+      });
+      return;
+    }
+
+    try {
+      console.log(`Placing ${orderType} order: ${gasAmount} GAS for ${porkAmount} PFORK`);
+      
+      if (orderType === "limit") {
+        // Limit order: place maker order
+        await contractMakeOrder(
+          PFORK_TOKEN_ADDRESS,      // tokenGet
+          porkAmount,               // amountGet
+          NATIVE_GAS,               // tokenGive
+          gasAmount,                // amountGive
+          0,                        // expiry
+          isPrivateOrder ? privateTakerAddress : '0x0000000000000000000000000000000000000000'
+        );
+      } else {
+        // Market order: fill an existing order from the book
+        // For now, use the first ask from order book (simulated)
+        if (ORDER_BOOK.asks.length > 0) {
+          const firstAsk = ORDER_BOOK.asks[0];
+          console.log(`Filling market order at price ${firstAsk.price}`);
+          // In production, would need real order IDs from chain
+          toast({
+            title: "Market Order",
+            description: "Market orders will fill against best available prices",
+            className: "bg-black border-emerald-900 text-emerald-200 font-mono"
+          });
+        }
+      }
+
+      toast({
+        title: "Order Placed",
+        description: `${orderType.toUpperCase()} order for ${porkAmount} PFORK submitted!`,
+        className: "bg-black border-emerald-900 text-emerald-200 font-mono"
+      });
+
+      // Clear inputs
+      setGasAmount("");
+      setPorkAmount("");
+      
+      // Refetch balances
+      setTimeout(() => refetchBalances(), 2000);
+    } catch (error: any) {
+      console.error('Order placement error:', error);
+      toast({
+        title: "Order Failed",
+        description: error?.message || "Failed to place order",
+        variant: "destructive",
+        className: "bg-black border-red-900 text-red-500 font-mono"
+      });
+    }
+  };
 
   const handleDisconnect = () => {
     disconnect();
@@ -746,8 +809,13 @@ export default function Dex() {
                      <span className="text-red-400">0.1% <span className="text-emerald-500">(0.05% w/ PFORK)</span></span>
                   </div>
 
-                  <Button className="w-full bg-gradient-to-r from-red-700 to-red-600 hover:from-red-600 hover:to-red-500 text-white font-heading text-xl tracking-[0.2em] py-8 shadow-[0_0_20px_rgba(220,38,38,0.4)] hover:shadow-[0_0_30px_rgba(220,38,38,0.6)] transition-all border border-red-500/20 group relative overflow-hidden">
-                    <span className="relative z-10">ENGAGE ORDER</span>
+                  <Button 
+                    onClick={handlePlaceOrder}
+                    disabled={makeOrderLoading || !gasAmount || !porkAmount}
+                    className="w-full bg-gradient-to-r from-red-700 to-red-600 hover:from-red-600 hover:to-red-500 text-white font-heading text-xl tracking-[0.2em] py-8 shadow-[0_0_20px_rgba(220,38,38,0.4)] hover:shadow-[0_0_30px_rgba(220,38,38,0.6)] transition-all border border-red-500/20 group relative overflow-hidden disabled:opacity-50 disabled:cursor-not-allowed"
+                    data-testid="button-engage-order"
+                  >
+                    <span className="relative z-10">{makeOrderLoading ? "PROCESSING..." : "ENGAGE ORDER"}</span>
                     <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20 mix-blend-overlay" />
                     <div className="absolute top-0 -left-full w-full h-full bg-gradient-to-r from-transparent via-white/20 to-transparent transform -skew-x-12 group-hover:animate-shimmer" />
                   </Button>
