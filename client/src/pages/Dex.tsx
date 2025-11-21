@@ -128,6 +128,24 @@ export default function Dex() {
   // Current market price
   const CURRENT_PRICE = parseFloat(customPrice) || 0.0040;
 
+  // Calculate total trading volume
+  const totalVolume = useMemo(() => {
+    if (tradeHistoryData.length === 0) return "0 GAS";
+    
+    const volumeGAS = tradeHistoryData.reduce((sum, trade) => {
+      const amount = typeof trade.amountGive === 'string' ? parseFloat(trade.amountGive) : trade.amountGive;
+      return sum + (isNaN(amount) ? 0 : amount);
+    }, 0);
+    
+    if (volumeGAS >= 1000000) {
+      return `${(volumeGAS / 1000000).toFixed(1)}M GAS`;
+    } else if (volumeGAS >= 1000) {
+      return `${(volumeGAS / 1000).toFixed(1)}K GAS`;
+    } else {
+      return `${volumeGAS.toFixed(0)} GAS`;
+    }
+  }, [tradeHistoryData]);
+
   // Handle clicking an ask (seller's order) - user will BUY
   const handleClickAsk = (ask: any) => {
     setCustomPrice(ask.price.toString());
@@ -735,7 +753,7 @@ export default function Dex() {
                   <div className="w-8 h-8 rounded bg-red-900/20 flex items-center justify-center text-red-500 font-bold text-xs border border-red-900/50">PF</div>
                   <div>
                     <div className="text-sm font-bold text-red-100">PFORK / GAS</div>
-                    <div className="text-[10px] text-red-400">Vol: 1.2M GAS</div>
+                    <div className="text-[10px] text-red-400">Vol: {totalVolume}</div>
                   </div>
                 </div>
                 <div className="flex gap-1 bg-black/40 p-1 rounded border border-red-900/30">
