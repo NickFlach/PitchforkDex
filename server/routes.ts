@@ -7,6 +7,55 @@ const PINATA_GATEWAY = "https://lime-bitter-aardwolf-863.mypinata.cloud";
 const PINATA_JWT = process.env.PINATA_JWT;
 
 /**
+ * Delete old token registry pins from Pinata to keep only the latest version
+ */
+async function deleteOldTokenRegistries() {
+  if (!PINATA_JWT) {
+    return;
+  }
+
+  try {
+    // Query for all pins with the token registry name
+    const response = await fetch(
+      "https://api.pinata.cloud/data/pinList?metadata.name=pfork-token-registry&pageLimit=100",
+      {
+        headers: {
+          Authorization: `Bearer ${PINATA_JWT}`,
+        },
+      }
+    );
+
+    if (!response.ok) {
+      return; // No pins found, that's fine
+    }
+
+    const result = await response.json() as any;
+    if (!result.rows || result.rows.length === 0) {
+      return;
+    }
+
+    // Delete all old pins (we'll create a new one right after)
+    for (const pin of result.rows) {
+      try {
+        await fetch(`https://api.pinata.cloud/pinning/unpin/${pin.ipfs_pin_hash}`, {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${PINATA_JWT}`,
+          },
+        });
+      } catch (error) {
+        // Continue if one fails
+        console.error(`Failed to delete old pin ${pin.ipfs_pin_hash}:`, error);
+      }
+    }
+
+    console.log(`Cleaned up ${result.rows.length} old token registry pins`);
+  } catch (error) {
+    console.error("Error deleting old token registries:", error);
+  }
+}
+
+/**
  * Save tokens registry to Pinata IPFS
  */
 async function saveTokensToPinata(tokens: any[]) {
@@ -16,6 +65,9 @@ async function saveTokensToPinata(tokens: any[]) {
   }
 
   try {
+    // Delete old pins first to keep only the latest version
+    await deleteOldTokenRegistries();
+
     const registry = {
       version: "1.0",
       timestamp: new Date().toISOString(),
@@ -54,6 +106,7 @@ async function saveTokensToPinata(tokens: any[]) {
     }
 
     const result = await response.json() as any;
+    console.log("Token registry updated on IPFS:", result.IpfsHash);
     return result.IpfsHash;
   } catch (error) {
     console.error("Error saving to Pinata:", error);
