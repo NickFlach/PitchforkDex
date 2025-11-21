@@ -17,7 +17,7 @@ import TokenManager from "./TokenManager";
 import { DEX_CONTRACT_ADDRESS, EXPLORER_URL, RPC_ENDPOINTS } from "@/config";
 import { NATIVE_GAS, PFORK_TOKEN_ADDRESS } from "@/lib/contracts";
 import { useWeb3 } from "@/contexts/Web3Context";
-import { useDexBalances, useOrderBook, useMakeOrder, useFillOrder, useDepositToken, useWithdrawToken } from "@/hooks/useDexContract";
+import { useDexBalances, useOrderBook, useMakeOrder, useFillOrder, useDepositToken, useWithdrawToken, useTradeHistory } from "@/hooks/useDexContract";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 // Mock Data
@@ -94,6 +94,7 @@ export default function Dex() {
   const { address, isConnected, isConnecting, connect, disconnect, selectedRpc, setSelectedRpc } = useWeb3();
   const { pforkBalance, gasBalance, refetch: refetchBalances } = useDexBalances();
   const { orders: orderBookData, loading: ordersLoading } = useOrderBook();
+  const { trades: tradeHistoryData, loading: tradesLoading } = useTradeHistory();
   const { makeOrder: contractMakeOrder, loading: makeOrderLoading } = useMakeOrder();
   const { fillOrder: contractFillOrder, loading: fillOrderLoading } = useFillOrder();
   const { depositToken, loading: depositLoading } = useDepositToken();
@@ -686,13 +687,13 @@ export default function Dex() {
             </div>
             
             <div className="overflow-y-auto flex-1 p-2 space-y-0.5 scrollbar-hide">
-              {ordersLoading ? (
+              {tradesLoading ? (
                 <div className="text-center text-red-500/50 text-xs py-4">Loading trades...</div>
-              ) : RECENT_TRADES.length === 0 ? (
+              ) : tradeHistoryData.length === 0 ? (
                 <div className="text-center text-red-500/50 text-xs py-4">No recent trades</div>
               ) : (
-                RECENT_TRADES.map((trade, i) => (
-                  <div key={i} className="grid grid-cols-4 text-xs hover:bg-red-900/10 p-1 border-b border-red-900/5 last:border-0">
+                tradeHistoryData.map((trade, i) => (
+                  <div key={trade.id || i} className="grid grid-cols-4 text-xs hover:bg-red-900/10 p-1 border-b border-red-900/5 last:border-0">
                     <span className={`font-mono ${trade.type === 'buy' ? "text-emerald-500" : "text-red-400"}`}>{trade.price.toFixed(4)}</span>
                     <span className="text-right text-red-200/70 font-mono">{trade.amount.toLocaleString()}</span>
                     <span className="text-right text-red-200/40">{trade.time}</span>

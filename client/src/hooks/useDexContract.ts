@@ -269,3 +269,78 @@ export function useVerifyToken() {
 
   return { verifyToken, loading };
 }
+
+export function useTradeHistory() {
+  const { provider, isConnected } = useWeb3();
+  const [trades, setTrades] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  const fetchTrades = useCallback(async () => {
+    if (!provider) return;
+    
+    setLoading(true);
+    try {
+      const { DEX_CONTRACT_ADDRESS } = await import('@/config');
+      const { DEX_ABI } = await import('@/lib/contracts');
+      const { Contract } = await import('ethers');
+      
+      const contract = new Contract(DEX_CONTRACT_ADDRESS, DEX_ABI, provider);
+      
+      // Fetch Trade events from the last 1000 blocks
+      const currentBlock = await provider.getBlockNumber();
+      const fromBlock = Math.max(0, currentBlock - 1000);
+      
+      const tradeFilter = contract.filters.Trade();
+      const tradeEvents = await provider.getLogs({
+        address: DEX_CONTRACT_ADDRESS,
+        topics: tradeFilter.fragment?.inputs?.map(() => null),
+        fromBlock,
+        toBlock: 'latest'
+      });
+      
+      // Parse events
+      const parsedTrades: any[] = [];
+      for (const log of tradeEvents) {
+        try {
+          const parsed = contract.interface.parseLog(log);
+          if (parsed && parsed.name === 'Trade') {
+            const blockTime = await provider.getBlock(log.blockNumber);
+            const timestamp = blockTime?.timestamp || 0;
+            const date = new Date(timestamp * 1000);
+            const time = date.toLocaleTimeString();
+            
+            const trade = {
+              id: log.transactionHash,
+              price: parseFloat(formatUnits(parsed.args?.price || 0, 18)),
+              amount: parseFloat(formatUnits(parsed.args?.amount || 0, 18)),
+              time,
+              type: parsed.args?.isBuy ? 'buy' : 'sell',
+              trader: parsed.args?.trader,
+            };
+            parsedTrades.push(trade);
+          }
+        } catch (err) {
+          console.log('Error parsing trade event:', err);
+        }
+      }
+      
+      // Sort by timestamp, most recent first, keep last 20
+      setTrades(parsedTrades.slice(0, 20));
+    } catch (error) {
+      console.error('Failed to fetch trades:', error);
+    } finally {
+      setLoading(false);
+    }
+  }, [provider]);
+
+  useEffect(() => {
+    if (isConnected) {
+      fetchTrades();
+      // Refresh every 10 seconds
+      const interval = setInterval(fetchTrades, 10000);
+      return () => clearInterval(interval);
+    }
+  }, [isConnected, fetchTrades]);
+
+  return { trades, loading, refetch: fetchTrades };
+}
