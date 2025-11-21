@@ -187,6 +187,8 @@ contract PforkDex is
      *      Native GAS must use depositGas() instead.
      * @param _token ERC-20 token address.
      * @param _amount Amount to deposit.
+     * 
+     * Note: Protects against fee-on-transfer tokens by checking actual balance received.
      */
     function depositToken(address _token, uint256 _amount)
         external
@@ -200,10 +202,16 @@ contract PforkDex is
             require(verifiedTokens[_token], "Token not verified");
         }
 
+        // Check actual balance received (protects against fee-on-transfer tokens)
+        uint256 balanceBefore = IERC20Upgradeable(_token).balanceOf(address(this));
         IERC20Upgradeable(_token).safeTransferFrom(msg.sender, address(this), _amount);
-        tokens[_token][msg.sender] += _amount;
+        uint256 balanceAfter = IERC20Upgradeable(_token).balanceOf(address(this));
+        uint256 actualReceived = balanceAfter - balanceBefore;
 
-        emit Deposit(_token, msg.sender, _amount, tokens[_token][msg.sender]);
+        require(actualReceived > 0, "No tokens received");
+        tokens[_token][msg.sender] += actualReceived;
+
+        emit Deposit(_token, msg.sender, actualReceived, tokens[_token][msg.sender]);
     }
 
     /**
