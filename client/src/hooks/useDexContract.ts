@@ -187,14 +187,23 @@ export function useWithdrawToken() {
   const [loading, setLoading] = useState(false);
 
   const withdrawToken = useCallback(async (token: string, amount: string) => {
-    if (!dexContract) throw new Error('Contract not initialized');
+    if (!dexContract) throw new Error('DEX contract not initialized');
+    if (typeof dexContract.withdrawToken !== 'function') {
+      throw new Error('withdrawToken is not available on the contract');
+    }
     
     setLoading(true);
     try {
       const amountWei = parseUnits(amount, 18);
-      const tx = await dexContract.withdrawToken(token, amountWei);
-      await tx.wait();
+      console.log(`Withdrawing ${amount} of token ${token}...`);
+      const tx = await dexContract.withdrawToken(token, amountWei, { gasLimit: 200000 });
+      console.log('Withdraw tx hash:', tx.hash);
+      const receipt = await tx.wait();
+      console.log('Withdraw confirmed:', receipt);
       return tx;
+    } catch (error: any) {
+      console.error('Withdraw error:', error);
+      throw error;
     } finally {
       setLoading(false);
     }
