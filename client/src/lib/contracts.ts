@@ -1,20 +1,8 @@
 import { DEX_CONTRACT_ADDRESS, PFORK_TOKEN_ADDRESS } from '@/config';
+import DEX_ABI_JSON from './dex-abi.json';
 
-// Minimal ABI for PforkDex contract - using ethers.js format
-export const DEX_ABI = [
-  'function tokens(address, address) view returns (uint256)',
-  'function orderCount() view returns (uint256)',
-  'function orders(uint256) view returns (uint256, address, address, uint256, address, uint256, uint256, bool, uint256, uint256, address)',
-  'function depositToken(address, uint256)',
-  'function depositGas() payable',
-  'function withdrawToken(address, uint256)',
-  'function makeOrder(address, uint256, address, uint256, uint256, address) returns (uint256)',
-  'function cancelOrder(uint256)',
-  'function fillOrder(uint256, uint256)',
-  'function verifyToken(address, bool)',
-  'function pforkToken() view returns (address)',
-  'event Trade(uint256 indexed, address indexed, address indexed, address, uint256, address, uint256, uint256, uint256, uint256)',
-] as const;
+// Full ABI for PforkDex contract
+export const DEX_ABI = DEX_ABI_JSON as any;
 
 // Standard ERC20 ABI
 export const ERC20_ABI = [
