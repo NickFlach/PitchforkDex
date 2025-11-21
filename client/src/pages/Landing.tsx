@@ -1,7 +1,7 @@
 import React from "react";
 import { motion } from "framer-motion";
 import { useLocation } from "wouter";
-import ninjaVideo from "@assets/generated_videos/seamless_ninja_pitchfork_march_loop.mp4";
+import ninjaVideo from "@assets/generated_videos/anime_ninja_pitchforks_seamless_loop.mp4";
 import { DEX_CONTRACT_ADDRESS } from "@/config";
 
 export default function Landing() {
