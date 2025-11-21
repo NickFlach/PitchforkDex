@@ -26,11 +26,23 @@ export function Web3Provider({ children }: { children: ReactNode }) {
   const [dexContract, setDexContract] = useState<Contract | null>(null);
   const [pforkContract, setPforkContract] = useState<Contract | null>(null);
   const [selectedRpc, setSelectedRpc] = useState<string>(DEFAULT_RPC);
+  const [hasUserDisconnected, setHasUserDisconnected] = useState(false);
+
+  const disconnect = () => {
+    setProvider(null);
+    setAddress(null);
+    setDexContract(null);
+    setPforkContract(null);
+    setHasUserDisconnected(true);
+  };
 
   useEffect(() => {
     // Check if already connected (don't auto-request if not connected)
     const checkConnection = async () => {
       if (typeof window.ethereum === 'undefined') return;
+      
+      // Don't auto-connect if user has explicitly disconnected
+      if (hasUserDisconnected) return;
       
       try {
         const accounts = await window.ethereum.request({ method: 'eth_accounts' });
@@ -53,19 +65,40 @@ export function Web3Provider({ children }: { children: ReactNode }) {
 
     // Listen for account changes
     if (typeof window.ethereum !== 'undefined') {
-      window.ethereum.on('accountsChanged', (accounts: string[]) => {
+      const handleAccountsChanged = async (accounts: string[]) => {
         if (accounts.length === 0) {
-          disconnect();
-        } else {
+          setProvider(null);
+          setAddress(null);
+          setDexContract(null);
+          setPforkContract(null);
+          setHasUserDisconnected(true);
+        } else if (address !== accounts[0]) {
+          // Account changed - reconnect with new account
+          const browserProvider = new BrowserProvider(window.ethereum);
+          setProvider(browserProvider);
           setAddress(accounts[0]);
+          
+          try {
+            const signer = await browserProvider.getSigner();
+            setDexContract(new Contract(DEX_CONTRACT_ADDRESS, DEX_ABI, signer));
+            setPforkContract(new Contract(PFORK_TOKEN_ADDRESS, ERC20_ABI, signer));
+          } catch (error) {
+            console.error('Failed to update contracts on account change:', error);
+          }
         }
-      });
+      };
+
+      window.ethereum.on('accountsChanged', handleAccountsChanged);
 
       window.ethereum.on('chainChanged', () => {
         window.location.reload();
       });
+
+      return () => {
+        window.ethereum?.removeListener('accountsChanged', handleAccountsChanged);
+      };
     }
-  }, []);
+  }, [hasUserDisconnected, address]);
 
   const connect = async (rpc: string = selectedRpc) => {
     setIsConnecting(true);
@@ -78,6 +111,7 @@ export function Web3Provider({ children }: { children: ReactNode }) {
         setProvider(browserProvider);
         setAddress(addr);
         setSelectedRpc(rpc);
+        setHasUserDisconnected(false);
         
         // Initialize contracts
         setDexContract(new Contract(DEX_CONTRACT_ADDRESS, DEX_ABI, signer));
@@ -88,13 +122,6 @@ export function Web3Provider({ children }: { children: ReactNode }) {
     } finally {
       setIsConnecting(false);
     }
-  };
-
-  const disconnect = () => {
-    setProvider(null);
-    setAddress(null);
-    setDexContract(null);
-    setPforkContract(null);
   };
 
   return (
