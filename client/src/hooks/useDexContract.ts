@@ -246,3 +246,26 @@ export function useOrderBook() {
 
   return { orderCount, orders, loading, refetch: fetchOrders };
 }
+
+export function useVerifyToken() {
+  const { dexContract } = useWeb3();
+  const [loading, setLoading] = useState(false);
+
+  const verifyToken = useCallback(async (tokenAddress: string, verified: boolean = true) => {
+    if (!dexContract) throw new Error('Contract not initialized');
+    
+    setLoading(true);
+    try {
+      console.log(`Verifying token ${tokenAddress} = ${verified}`);
+      const tx = await dexContract.verifyToken(tokenAddress, verified);
+      console.log('Verify tx hash:', tx.hash);
+      const receipt = await tx.wait();
+      console.log('Verify confirmed:', receipt);
+      return tx;
+    } finally {
+      setLoading(false);
+    }
+  }, [dexContract]);
+
+  return { verifyToken, loading };
+}

@@ -11,6 +11,7 @@ export const DEX_ABI = [
   'function makeOrder(address, uint256, address, uint256, uint256, address) returns (uint256)',
   'function cancelOrder(uint256)',
   'function fillOrder(uint256, uint256)',
+  'function verifyToken(address, bool)',
   'event Trade(uint256 indexed, address indexed, address indexed, address, uint256, address, uint256, uint256, uint256, uint256)',
 ] as const;
 

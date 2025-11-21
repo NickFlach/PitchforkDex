@@ -1,11 +1,12 @@
 import React, { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Search, Trash2, Droplet, AlertCircle, Copy, Check } from "lucide-react";
+import { Plus, Search, Trash2, Droplet, AlertCircle, Copy, Check, Shield } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
+import { useVerifyToken } from "@/hooks/useDexContract";
 
 // Mock token list (could be from IPFS in production)
 const VERIFIED_TOKENS = [
@@ -31,6 +32,7 @@ export default function TokenManager() {
   const [liquidityAmount, setLiquidityAmount] = useState("");
   const [liquidityType, setLiquidityType] = useState<"PFORK" | "GAS">("PFORK");
   const [copiedAddress, setCopiedAddress] = useState<string | null>(null);
+  const { verifyToken, loading: verifyLoading } = useVerifyToken();
 
   const filteredTokens = useMemo(() => {
     return tokens.filter((token) =>
@@ -100,6 +102,31 @@ export default function TokenManager() {
     navigator.clipboard.writeText(address);
     setCopiedAddress(address);
     setTimeout(() => setCopiedAddress(null), 2000);
+  };
+
+  const handleVerifyToken = async (token: Token) => {
+    try {
+      await verifyToken(token.address, true);
+      
+      // Update local token state
+      setTokens(tokens.map(t => 
+        t.id === token.id ? { ...t, verified: true } : t
+      ));
+      
+      toast({
+        title: "Token Verified",
+        description: `${token.ticker} is now whitelisted on the DEX contract!`,
+        className: "bg-black border-emerald-900 text-emerald-200 font-mono"
+      });
+    } catch (error: any) {
+      console.error('Verify error:', error);
+      toast({
+        title: "Verification Failed",
+        description: error?.message || "Failed to verify token on contract",
+        variant: "destructive",
+        className: "bg-black border-red-900 text-red-500 font-mono"
+      });
+    }
   };
 
   return (
@@ -173,15 +200,28 @@ export default function TokenManager() {
                     </div>
                     <p className="text-xs text-red-400/70">{token.name}</p>
                   </div>
-                  {!token.verified && (
-                    <Button
-                      onClick={() => handleRemoveToken(token.id)}
-                      variant="ghost"
-                      className="text-red-500 hover:text-red-300 hover:bg-red-900/20 p-1 h-auto"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
-                  )}
+                  <div className="flex gap-2">
+                    {!token.verified && (
+                      <Button
+                        onClick={() => handleVerifyToken(token)}
+                        disabled={verifyLoading}
+                        variant="ghost"
+                        className="text-emerald-500 hover:text-emerald-300 hover:bg-emerald-900/20 p-1 h-auto disabled:opacity-50"
+                        title="Whitelist this token on DEX contract"
+                      >
+                        <Shield className="w-4 h-4" />
+                      </Button>
+                    )}
+                    {!token.verified && (
+                      <Button
+                        onClick={() => handleRemoveToken(token.id)}
+                        variant="ghost"
+                        className="text-red-500 hover:text-red-300 hover:bg-red-900/20 p-1 h-auto"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    )}
+                  </div>
                 </div>
 
                 {/* Address Display */}
