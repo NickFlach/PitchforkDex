@@ -61,7 +61,62 @@ async function saveTokensToPinata(tokens: any[]) {
   }
 }
 
+/**
+ * Load tokens from latest Pinata IPFS registry
+ */
+async function loadTokensFromPinata() {
+  if (!PINATA_JWT) {
+    console.log("PINATA_JWT not configured, skipping IPFS load");
+    return;
+  }
+
+  try {
+    // Query Pinata API for files with metadata name "pfork-token-registry"
+    const response = await fetch(
+      "https://api.pinata.cloud/data/pinList?metadata.name=pfork-token-registry&pageLimit=1&pageOffset=0",
+      {
+        headers: {
+          Authorization: `Bearer ${PINATA_JWT}`,
+        },
+      }
+    );
+
+    if (!response.ok) {
+      console.log("No pinned token registry found on Pinata");
+      return;
+    }
+
+    const result = await response.json() as any;
+    if (!result.rows || result.rows.length === 0) {
+      console.log("No token registry files found on Pinata");
+      return;
+    }
+
+    // Get the most recent pin
+    const latestPin = result.rows[0];
+    const ipfsHash = latestPin.ipfs_pin_hash;
+
+    // Load the JSON from IPFS gateway
+    const registryResponse = await fetch(`${PINATA_GATEWAY}/ipfs/${ipfsHash}`);
+    if (!registryResponse.ok) {
+      console.error("Failed to fetch token registry from IPFS");
+      return;
+    }
+
+    const registry = await registryResponse.json() as any;
+    if (registry.tokens && Array.isArray(registry.tokens)) {
+      await storage.loadTokensFromRegistry(registry.tokens);
+      console.log(`Loaded ${registry.tokens.length} tokens from IPFS`);
+    }
+  } catch (error) {
+    console.error("Error loading tokens from Pinata:", error);
+  }
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Load tokens from IPFS on startup
+  await loadTokensFromPinata();
+
   // Token management routes
   app.get("/api/tokens", async (req, res) => {
     try {

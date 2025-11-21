@@ -27,6 +27,7 @@ export interface IStorage {
   saveToken(token: InsertToken): Promise<Token>;
   getTokens(): Promise<Token[]>;
   deleteToken(id: string): Promise<void>;
+  loadTokensFromRegistry(tokens: any[]): Promise<void>;
 }
 
 export class MemStorage implements IStorage {
@@ -78,6 +79,33 @@ export class MemStorage implements IStorage {
       throw new Error("Cannot delete core tokens (PFORK, GAS)");
     }
     this.tokens.delete(id);
+  }
+
+  async loadTokensFromRegistry(tokens: any[]): Promise<void> {
+    // Load tokens from IPFS registry, excluding core tokens
+    for (const token of tokens) {
+      // Skip core tokens
+      if (token.address === "0x216490C8E6b33b4d8A2390dADcf9f433E30da60F" || 
+          token.address === "0x0000000000000000000000000000000000000000") {
+        continue;
+      }
+      
+      // Check if token already exists
+      const existingToken = Array.from(this.tokens.values()).find(
+        t => t.address.toLowerCase() === token.address.toLowerCase()
+      );
+      if (!existingToken) {
+        const id = randomUUID();
+        const newToken: Token = {
+          id,
+          name: token.name,
+          symbol: token.symbol,
+          address: token.address,
+          verified: token.verified ?? false,
+        };
+        this.tokens.set(id, newToken);
+      }
+    }
   }
 }
 
