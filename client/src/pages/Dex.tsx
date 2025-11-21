@@ -189,12 +189,6 @@ export default function Dex() {
     for (const order of allOrders) {
       if (remainingAmount <= 0.0001) break;
 
-      // Skip own orders
-      if (order.trader.toLowerCase() === address.toLowerCase()) {
-        console.log(`Skipping own order ${order.id}`);
-        continue;
-      }
-
       const orderPrice = order.price;
       const orderAmount = parseFloat(order.amountGet);
 
