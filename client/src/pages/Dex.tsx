@@ -578,7 +578,15 @@ export default function Dex() {
         <div className="hidden md:flex flex-col items-center text-xs text-red-400/60 font-mono gap-2">
           <div className="flex items-center gap-2">
             <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-ping" />
-            <Select value={selectedRpc} onValueChange={(rpc) => { setSelectedRpc(rpc); if (!isConnected) connect(rpc); }}>
+            <Select value={selectedRpc} onValueChange={(rpc) => { 
+              if (isConnected) {
+                // Auto-reconnect with new RPC if already connected
+                connect(rpc);
+              } else {
+                // Just update RPC for next connection
+                setSelectedRpc(rpc);
+              }
+            }}>
               <SelectTrigger className="w-48 h-7 bg-black border-red-900/30 text-red-400/80 text-xs focus:ring-0 focus:border-red-600">
                 <SelectValue />
               </SelectTrigger>
