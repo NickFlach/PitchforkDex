@@ -1134,6 +1134,22 @@ export default function Dex() {
                         />
                       </motion.div>
                     )}
+
+                    {!isPrivateOrder && (
+                      <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: "auto" }}
+                        className="flex items-start gap-2 p-3 bg-yellow-950/20 border border-yellow-900/30 rounded-md"
+                      >
+                        <AlertTriangle className="w-4 h-4 text-yellow-500 flex-shrink-0 mt-0.5" />
+                        <div className="space-y-1">
+                          <p className="text-[10px] text-yellow-500/90 font-bold uppercase">Front-Running Risk</p>
+                          <p className="text-[10px] text-yellow-500/70 leading-relaxed">
+                            Public orders can be front-run by MEV bots. Enable "Private Order" to restrict who can fill your order, or use an anti-MEV RPC endpoint for better protection.
+                          </p>
+                        </div>
+                      </motion.div>
+                    )}
                   </div>
                 </div>
 

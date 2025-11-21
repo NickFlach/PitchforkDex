@@ -121,11 +121,13 @@ expect(avgGas).to.be.lessThan(200000n);
 **Impact**: During network congestion, a single spam order could cost >200k gas, but test would still pass if other orders compensate.
 
 **Fix Required**:
-1. Add per-transaction gas ceiling checks
-2. Implement order creation rate limiting
-3. Consider minimum order size to prevent dust spam
+1. Add per-transaction gas ceiling checks in tests
+2. Consider implementing order creation rate limiting (requires time-based tracking)
+3. ~~Minimum order size~~ - REMOVED (would break tokens with different decimals)
 
 **Test Coverage**: ⚠️ Partial (average only, not individual)
+
+**Note**: Attempted to add minimum order size but removed due to decimal incompatibility across tokens. A single wei-based threshold breaks tokens with fewer decimals (e.g., 6-decimal USDC vs 18-decimal PFORK).
 
 ---
 

@@ -605,5 +605,5 @@ contract PforkDex is
     // Storage Gap (for future upgrades)
     // ------------------------------------------------------------------------
 
-    uint256[40] private __gap; // reduced from 42 after adding two new vars
+    uint256[40] private __gap; // 40 slots reserved for future upgrades
 }

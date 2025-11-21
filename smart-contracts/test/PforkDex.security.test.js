@@ -284,9 +284,9 @@ describe("PforkDex - Adversarial Security Tests", function () {
       expect(await dex.orderCount()).to.equal(orderCountBefore);
       
       const orderAfter = await dex.orders(1);
-      expect(orderAfter.user).to.equal(orderBefore.user);
-      expect(orderAfter.giveAmount).to.equal(orderBefore.giveAmount);
-      expect(orderAfter.getAmount).to.equal(orderBefore.getAmount);
+      expect(orderAfter.trader).to.equal(orderBefore.trader);
+      expect(orderAfter.amountGive).to.equal(orderBefore.amountGive);
+      expect(orderAfter.amountGet).to.equal(orderBefore.amountGet);
     });
 
     it("Should maintain critical storage after successful upgrade", async function () {
@@ -309,6 +309,80 @@ describe("PforkDex - Adversarial Security Tests", function () {
       expect(await upgraded.pforkToken()).to.equal(pforkAddr);
       expect(await upgraded.feeAccount()).to.equal(feeAccount.address);
       expect(await upgraded.tokens(await pforkToken.getAddress(), owner.address)).to.equal(ownerBalance);
+    });
+
+    it("Should prevent re-initialization after deployment", async function () {
+      const { dex, feeAccount, pforkToken } = await loadFixture(deployDexFixture);
+      
+      await expect(
+        dex.initialize(feeAccount.address, 30, await pforkToken.getAddress())
+      ).to.be.revertedWithCustomError(dex, "InvalidInitialization");
+    });
+
+    it("Should prevent re-initialization after upgrade", async function () {
+      const { dex, owner, feeAccount, pforkToken } = await loadFixture(deployDexFixture);
+      
+      const PforkDexV2 = await ethers.getContractFactory("PforkDex");
+      const upgraded = await upgrades.upgradeProxy(await dex.getAddress(), PforkDexV2);
+      
+      await expect(
+        upgraded.initialize(feeAccount.address, 30, await pforkToken.getAddress())
+      ).to.be.revertedWithCustomError(upgraded, "InvalidInitialization");
+    });
+
+    it("Should maintain owner after upgrade", async function () {
+      const { dex, owner } = await loadFixture(deployDexFixture);
+      
+      const ownerBefore = await dex.owner();
+      
+      const PforkDexV2 = await ethers.getContractFactory("PforkDex");
+      const upgraded = await upgrades.upgradeProxy(await dex.getAddress(), PforkDexV2);
+      
+      expect(await upgraded.owner()).to.equal(ownerBefore);
+      expect(await upgraded.owner()).to.equal(owner.address);
+    });
+
+    it("Should allow only owner to upgrade even after transfer", async function () {
+      const { dex, owner, user1, attacker } = await loadFixture(deployDexFixture);
+      
+      await dex.connect(owner).transferOwnership(user1.address);
+      
+      const PforkDexV2 = await ethers.getContractFactory("PforkDex", user1);
+      await expect(
+        upgrades.upgradeProxy(await dex.getAddress(), PforkDexV2)
+      ).to.not.be.reverted;
+      
+      const PforkDexV3 = await ethers.getContractFactory("PforkDex", attacker);
+      await expect(
+        upgrades.upgradeProxy(await dex.getAddress(), PforkDexV3)
+      ).to.be.reverted;
+      
+      const PforkDexV4 = await ethers.getContractFactory("PforkDex", owner);
+      await expect(
+        upgrades.upgradeProxy(await dex.getAddress(), PforkDexV4)
+      ).to.be.reverted;
+    });
+
+    it("Should preserve verified token list after upgrade", async function () {
+      const { dex, owner } = await loadFixture(deployDexFixture);
+      
+      const MockERC20 = await ethers.getContractFactory("MockPforkToken");
+      const token1 = await MockERC20.deploy("Token1", "TK1");
+      const token2 = await MockERC20.deploy("Token2", "TK2");
+      await token1.waitForDeployment();
+      await token2.waitForDeployment();
+      
+      await dex.connect(owner).verifyToken(await token1.getAddress(), true);
+      await dex.connect(owner).verifyToken(await token2.getAddress(), true);
+      
+      const token1Verified = await dex.verifiedTokens(await token1.getAddress());
+      const token2Verified = await dex.verifiedTokens(await token2.getAddress());
+      
+      const PforkDexV2 = await ethers.getContractFactory("PforkDex");
+      const upgraded = await upgrades.upgradeProxy(await dex.getAddress(), PforkDexV2);
+      
+      expect(await upgraded.verifiedTokens(await token1.getAddress())).to.equal(token1Verified);
+      expect(await upgraded.verifiedTokens(await token2.getAddress())).to.equal(token2Verified);
     });
   });
 
