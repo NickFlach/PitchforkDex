@@ -1,4 +1,4 @@
-import { type User, type InsertUser } from "@shared/schema";
+import { type User, type InsertUser, type Token, type InsertToken } from "@shared/schema";
 import { randomUUID } from "crypto";
 
 // modify the interface with any CRUD methods
@@ -8,13 +8,18 @@ export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  saveToken(token: InsertToken): Promise<Token>;
+  getTokens(): Promise<Token[]>;
+  deleteToken(id: string): Promise<void>;
 }
 
 export class MemStorage implements IStorage {
   private users: Map<string, User>;
+  private tokens: Map<string, Token>;
 
   constructor() {
     this.users = new Map();
+    this.tokens = new Map();
   }
 
   async getUser(id: string): Promise<User | undefined> {
@@ -32,6 +37,21 @@ export class MemStorage implements IStorage {
     const user: User = { ...insertUser, id };
     this.users.set(id, user);
     return user;
+  }
+
+  async saveToken(token: InsertToken): Promise<Token> {
+    const id = randomUUID();
+    const newToken: Token = { ...token, id };
+    this.tokens.set(id, newToken);
+    return newToken;
+  }
+
+  async getTokens(): Promise<Token[]> {
+    return Array.from(this.tokens.values());
+  }
+
+  async deleteToken(id: string): Promise<void> {
+    this.tokens.delete(id);
   }
 }
 
