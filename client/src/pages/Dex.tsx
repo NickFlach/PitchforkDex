@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLocation } from "wouter";
+import { formatUnits } from "ethers";
 import { ArrowRightLeft, TrendingUp, History, Wallet, AlertTriangle, Radio, BookOpen, ShieldAlert, ChevronUp, ChevronDown, Zap, Settings, Clock, Lock, Droplet } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -176,12 +177,56 @@ export default function Dex() {
     }
   };
 
-  // Process order book data into asks and bids
+  // Process order book data into asks and bids from real contract orders
   const processedOrderBook = useMemo(() => {
-    const asks = ORDER_BOOK.asks;
-    const bids = ORDER_BOOK.bids;
+    if (!orderBookData || orderBookData.length === 0) {
+      return { asks: [], bids: [] };
+    }
+
+    const asks: any[] = [];
+    const bids: any[] = [];
+
+    orderBookData.forEach((order: any) => {
+      if (!order || !order.tokenGet || !order.amountGet) return;
+
+      // Determine if it's a buy or sell order based on tokens
+      // If tokenGet is PFORK and tokenGive is GAS, it's a BUY order
+      // If tokenGet is GAS and tokenGive is PFORK, it's a SELL order
+      const isBuyOrder = order.tokenGet.toLowerCase() === PFORK_TOKEN_ADDRESS.toLowerCase();
+      
+      const price = isBuyOrder 
+        ? parseFloat(formatUnits(order.amountGive, 18)) / parseFloat(formatUnits(order.amountGet, 18))
+        : parseFloat(formatUnits(order.amountGet, 18)) / parseFloat(formatUnits(order.amountGive, 18));
+
+      const amount = parseFloat(formatUnits(order.amountGet, 18));
+      const total = isBuyOrder
+        ? parseFloat(formatUnits(order.amountGive, 18))
+        : parseFloat(formatUnits(order.amountGet, 18)) * price;
+
+      const orderObj = {
+        id: order.id,
+        price: isNaN(price) ? 0 : price,
+        amount: isNaN(amount) ? 0 : amount,
+        total: isNaN(total) ? 0 : total,
+        expiry: order.expiry ? Number(order.expiry) : 0,
+        private: order.allowedTaker && order.allowedTaker.toLowerCase() !== '0x0000000000000000000000000000000000000000',
+        isFilled: order.isFilled,
+        trader: order.trader,
+      };
+
+      if (isBuyOrder) {
+        bids.push(orderObj);
+      } else {
+        asks.push(orderObj);
+      }
+    });
+
+    // Sort asks ascending, bids descending
+    asks.sort((a, b) => a.price - b.price);
+    bids.sort((a, b) => b.price - a.price);
+
     return { asks, bids };
-  }, []);
+  }, [orderBookData, PFORK_TOKEN_ADDRESS]);
 
   const handleWithdrawGas = async () => {
     if (!withdrawGasAmount || parseFloat(withdrawGasAmount) <= 0) {
@@ -526,8 +571,10 @@ export default function Dex() {
               <div className="flex flex-col-reverse">
                 {ordersLoading ? (
                   <div className="text-center text-red-500/50 text-xs py-4">Loading orders...</div>
-                ) : (ORDER_BOOK.asks.length > 0 ? ORDER_BOOK.asks : []).map((ask, i) => (
-                   <div key={`ask-${i}`} className="grid grid-cols-3 text-xs hover:bg-red-900/20 cursor-pointer relative group">
+                ) : processedOrderBook.asks.length === 0 ? (
+                  <div className="text-center text-red-500/50 text-xs py-4">No sell orders</div>
+                ) : processedOrderBook.asks.map((ask, i) => (
+                   <div key={`ask-${ask.id || i}`} className="grid grid-cols-3 text-xs hover:bg-red-900/20 cursor-pointer relative group">
                     <div className="absolute right-0 top-0 bottom-0 bg-red-900/10 z-0 transition-all duration-500" style={{ width: `${Math.random() * 60}%` }} />
                     <div className="relative z-10 flex items-center gap-1 pl-1">
                       <span className="text-red-400 font-mono group-hover:text-red-300">{ask.price.toFixed(4)}</span>
@@ -549,8 +596,10 @@ export default function Dex() {
 
               {/* Bids (Buys) */}
               <div>
-                {(ORDER_BOOK.bids.length > 0 ? ORDER_BOOK.bids : []).map((bid, i) => (
-                  <div key={`bid-${i}`} className="grid grid-cols-3 text-xs hover:bg-green-900/10 cursor-pointer relative group">
+                {processedOrderBook.bids.length === 0 ? (
+                  <div className="text-center text-red-500/50 text-xs py-4">No buy orders</div>
+                ) : processedOrderBook.bids.map((bid, i) => (
+                  <div key={`bid-${bid.id || i}`} className="grid grid-cols-3 text-xs hover:bg-green-900/10 cursor-pointer relative group">
                     <div className="absolute right-0 top-0 bottom-0 bg-green-900/5 z-0 transition-all duration-500" style={{ width: `${Math.random() * 60}%` }} />
                     <div className="relative z-10 flex items-center gap-1 pl-1">
                       <span className="text-emerald-500 font-mono group-hover:text-emerald-400">{bid.price.toFixed(4)}</span>
