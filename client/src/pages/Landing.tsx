@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useRef, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useLocation } from "wouter";
 import ninjaVideo from "@assets/generated_videos/anime_ninja_pitchforks_seamless_loop.mp4";
@@ -6,15 +6,47 @@ import { DEX_CONTRACT_ADDRESS } from "@/config";
 
 export default function Landing() {
   const [, setLocation] = useLocation();
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const videoElement = videoRef.current;
+    if (!videoElement) return;
+
+    const handleEnded = () => {
+      videoElement.currentTime = 0;
+      videoElement.play();
+    };
+
+    videoElement.addEventListener("ended", handleEnded);
+    return () => videoElement.removeEventListener("ended", handleEnded);
+  }, []);
 
   return (
     <div className="relative w-full h-screen overflow-hidden bg-black text-white">
+      <style>{`
+        @keyframes stockTicker {
+          0% { transform: translateY(0px); }
+          10% { transform: translateY(-15px); }
+          20% { transform: translateY(-5px); }
+          30% { transform: translateY(-25px); }
+          40% { transform: translateY(-10px); }
+          50% { transform: translateY(-35px); }
+          60% { transform: translateY(-20px); }
+          70% { transform: translateY(-40px); }
+          80% { transform: translateY(-28px); }
+          90% { transform: translateY(-45px); }
+          100% { transform: translateY(-35px); }
+        }
+        .ninja-video-container {
+          animation: stockTicker 4s ease-in-out infinite;
+        }
+      `}</style>
       {/* Background Video with Overlay */}
-      <div className="absolute inset-0 z-0">
+      <div className="absolute inset-0 z-0 ninja-video-container">
         <video 
+          ref={videoRef}
           autoPlay
           muted
-          loop
           playsInline
           className="absolute inset-0 w-full h-full object-cover opacity-60"
           src={ninjaVideo}
