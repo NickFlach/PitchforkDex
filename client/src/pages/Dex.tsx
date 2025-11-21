@@ -122,8 +122,29 @@ export default function Dex() {
   // Track which tab is active (buy or sell)
   const [activeOrderTab, setActiveOrderTab] = useState<"buy" | "sell">("buy");
   
+  // Track current tabs value for programmatic control
+  const [tabsValue, setTabsValue] = useState("deposit");
+  
   // Current market price
   const CURRENT_PRICE = parseFloat(customPrice) || 0.0040;
+
+  // Handle clicking an ask (seller's order) - user will BUY
+  const handleClickAsk = (ask: any) => {
+    setCustomPrice(ask.price.toString());
+    setPorkAmount(ask.amount.toString());
+    setGasAmount((ask.amount * ask.price).toString());
+    setActiveOrderTab("buy");
+    setTabsValue("buy");
+  };
+
+  // Handle clicking a bid (buyer's order) - user will SELL
+  const handleClickBid = (bid: any) => {
+    setCustomPrice(bid.price.toString());
+    setPorkAmount(bid.amount.toString());
+    setGasAmount((bid.amount * bid.price).toString());
+    setActiveOrderTab("sell");
+    setTabsValue("sell");
+  };
 
   // Auto-connect only once on mount if not already connecting
   useEffect(() => {
@@ -586,7 +607,7 @@ export default function Dex() {
                 ) : processedOrderBook.asks.length === 0 ? (
                   <div className="text-center text-red-500/50 text-xs py-4">No sell orders</div>
                 ) : processedOrderBook.asks.map((ask, i) => (
-                   <div key={`ask-${ask.id || i}`} className="grid grid-cols-3 text-xs hover:bg-red-900/20 cursor-pointer relative group">
+                   <div key={`ask-${ask.id || i}`} onClick={() => handleClickAsk(ask)} className="grid grid-cols-3 text-xs hover:bg-red-900/20 cursor-pointer relative group transition-colors">
                     <div className="absolute right-0 top-0 bottom-0 bg-red-900/10 z-0 transition-all duration-500" style={{ width: `${Math.random() * 60}%` }} />
                     <div className="relative z-10 flex items-center gap-1 pl-1">
                       <span className="text-red-400 font-mono group-hover:text-red-300">{ask.price.toFixed(4)}</span>
@@ -611,7 +632,7 @@ export default function Dex() {
                 {processedOrderBook.bids.length === 0 ? (
                   <div className="text-center text-red-500/50 text-xs py-4">No buy orders</div>
                 ) : processedOrderBook.bids.map((bid, i) => (
-                  <div key={`bid-${bid.id || i}`} className="grid grid-cols-3 text-xs hover:bg-green-900/10 cursor-pointer relative group">
+                  <div key={`bid-${bid.id || i}`} onClick={() => handleClickBid(bid)} className="grid grid-cols-3 text-xs hover:bg-green-900/10 cursor-pointer relative group transition-colors">
                     <div className="absolute right-0 top-0 bottom-0 bg-green-900/5 z-0 transition-all duration-500" style={{ width: `${Math.random() * 60}%` }} />
                     <div className="relative z-10 flex items-center gap-1 pl-1">
                       <span className="text-emerald-500 font-mono group-hover:text-emerald-400">{bid.price.toFixed(4)}</span>
@@ -722,9 +743,10 @@ export default function Dex() {
             {/* Decor */}
             <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-red-600 to-transparent z-20" />
             
-            <Tabs defaultValue="deposit" className="w-full flex-1 flex flex-col" onValueChange={(val) => {
+            <Tabs value={tabsValue} onValueChange={(val) => {
+              setTabsValue(val);
               if (val === 'buy' || val === 'sell') setActiveOrderTab(val);
-            }}>
+            }} className="w-full flex-1 flex flex-col">
               <TabsList className="grid w-full grid-cols-4 bg-red-950/30 p-1 h-14 rounded-none border-b border-red-900/30">
                 <TabsTrigger value="deposit" className="h-full data-[state=active]:bg-yellow-900/20 data-[state=active]:text-yellow-400 data-[state=active]:border-b-2 data-[state=active]:border-yellow-500 text-red-500/50 font-heading tracking-widest rounded-none transition-all text-xs">DEPOSIT</TabsTrigger>
                 <TabsTrigger value="withdraw" className="h-full data-[state=active]:bg-orange-900/20 data-[state=active]:text-orange-400 data-[state=active]:border-b-2 data-[state=active]:border-orange-500 text-red-500/50 font-heading tracking-widest rounded-none transition-all text-xs">WITHDRAW</TabsTrigger>
