@@ -162,6 +162,10 @@ export default function TokenManager() {
     }
   };
 
+  const isCoreToken = (tokenId: string): boolean => {
+    return tokenId === "pfork" || tokenId === "gas";
+  };
+
   const handleVerifyToken = async (token: Token) => {
     try {
       await verifyToken(token.address, true);
@@ -285,7 +289,7 @@ export default function TokenManager() {
                         <Shield className="w-4 h-4" />
                       </Button>
                     )}
-                    {!token.verified && (
+                    {!isCoreToken(token.id) && !token.verified && (
                       <Button
                         onClick={() => handleRemoveToken(token.id)}
                         variant="ghost"

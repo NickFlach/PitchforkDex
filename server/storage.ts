@@ -11,7 +11,14 @@ import { randomUUID } from "crypto";
  * - Audited via immutable IPFS hashes
  * 
  * No private database - designed for decentralized, trustless token management.
+ * 
+ * Core tokens (PFORK, GAS) are permanently hardcoded and cannot be deleted.
  */
+
+const CORE_TOKEN_ADDRESSES = new Set([
+  "0x216490C8E6b33b4d8A2390dADcf9f433E30da60F", // PFORK
+  "0x0000000000000000000000000000000000000000", // GAS (native)
+]);
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
@@ -25,6 +32,10 @@ export interface IStorage {
 export class MemStorage implements IStorage {
   private users: Map<string, User>;
   private tokens: Map<string, Token>;
+  private coreTokens: Token[] = [
+    { id: "pfork", name: "Pitchforks", symbol: "PFORK", address: "0x216490C8E6b33b4d8A2390dADcf9f433E30da60F", verified: true },
+    { id: "gas", name: "Neo Gas", symbol: "GAS", address: "0x0000000000000000000000000000000000000000", verified: true },
+  ];
 
   constructor() {
     this.users = new Map();
@@ -56,10 +67,16 @@ export class MemStorage implements IStorage {
   }
 
   async getTokens(): Promise<Token[]> {
-    return Array.from(this.tokens.values());
+    // Always include core tokens first, then custom tokens
+    const customTokens = Array.from(this.tokens.values());
+    return [...this.coreTokens, ...customTokens];
   }
 
   async deleteToken(id: string): Promise<void> {
+    // Prevent deletion of core tokens
+    if (id === "pfork" || id === "gas") {
+      throw new Error("Cannot delete core tokens (PFORK, GAS)");
+    }
     this.tokens.delete(id);
   }
 }

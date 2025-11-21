@@ -30,9 +30,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       await storage.deleteToken(req.params.id);
       res.json({ success: true });
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error deleting token:", error);
-      res.status(500).json({ error: "Failed to delete token" });
+      res.status(400).json({ error: error.message || "Failed to delete token" });
     }
   });
 
