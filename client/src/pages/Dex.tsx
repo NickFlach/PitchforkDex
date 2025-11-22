@@ -331,10 +331,17 @@ export default function Dex() {
     orderBookData.forEach((order: any) => {
       if (!order || !order.tokenGet || !order.amountGet) return;
 
-      // Determine if it's a buy or sell order based on tokens
-      // If tokenGet is PFORK and tokenGive is GAS, it's a BUY order
-      // If tokenGet is GAS and tokenGive is PFORK, it's a SELL order
-      const isBuyOrder = order.tokenGet.toLowerCase() === PFORK_TOKEN_ADDRESS.toLowerCase();
+      // Filter to only orders for the selected token pair
+      const isSelectedPair = 
+        (order.tokenGet.toLowerCase() === selectedGetToken.toLowerCase() && 
+         order.tokenGive.toLowerCase() === selectedGiveToken.toLowerCase()) ||
+        (order.tokenGet.toLowerCase() === selectedGiveToken.toLowerCase() && 
+         order.tokenGive.toLowerCase() === selectedGetToken.toLowerCase());
+      
+      if (!isSelectedPair) return;
+
+      // Determine if it's a buy or sell order based on selected tokens
+      const isBuyOrder = order.tokenGet.toLowerCase() === selectedGetToken.toLowerCase();
       
       const price = isBuyOrder 
         ? parseFloat(formatUnits(order.amountGive, 18)) / parseFloat(formatUnits(order.amountGet, 18))
@@ -368,7 +375,7 @@ export default function Dex() {
     bids.sort((a, b) => b.price - a.price);
 
     return { asks, bids };
-  }, [orderBookData, PFORK_TOKEN_ADDRESS]);
+  }, [orderBookData, selectedGetToken, selectedGiveToken]);
 
   const handleWithdrawGas = async () => {
     if (!withdrawGasAmount || parseFloat(withdrawGasAmount) <= 0) {
