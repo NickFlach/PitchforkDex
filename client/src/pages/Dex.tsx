@@ -500,10 +500,20 @@ export default function Dex() {
   };
 
   const handlePlaceOrder = async () => {
-    if (!gasAmount || !porkAmount || parseFloat(gasAmount) <= 0 || parseFloat(porkAmount) <= 0) {
+    if (!address) {
+      toast({
+        title: "Wallet Not Connected",
+        description: "Connect your wallet to place orders",
+        variant: "destructive",
+        className: "bg-black border-red-900 text-red-500 font-mono"
+      });
+      return;
+    }
+
+    if (!payAmount || !receiveAmount || parseFloat(payAmount) <= 0 || parseFloat(receiveAmount) <= 0) {
       toast({
         title: "Invalid Order",
-        description: "Enter amounts for both GAS and PFORK",
+        description: "Enter both amounts",
         variant: "destructive",
         className: "bg-black border-red-900 text-red-500 font-mono"
       });
@@ -511,23 +521,21 @@ export default function Dex() {
     }
 
     try {
-      console.log(`Placing ${activeOrderTab} order: ${gasAmount} GAS for ${porkAmount} PFORK`);
+      console.log(`Placing ${activeOrderTab} order: ${payAmount} ${getTokenSymbol(selectedGiveToken, availableTokens)} for ${receiveAmount} ${getTokenSymbol(selectedGetToken, availableTokens)}`);
       
-      const isBuyOrder = activeOrderTab === "buy";
-      const porkNum = parseFloat(porkAmount);
-      const gasNum = parseFloat(gasAmount);
+      const payNum = parseFloat(payAmount);
+      const receiveNum = parseFloat(receiveAmount);
       
       if (orderType === "limit") {
         // Limit order: place maker order
-        // For BUY: Get PFORK, Give GAS
-        // For SELL: Get GAS, Give PFORK
+        const expirTime = orderExpiry ? Math.floor(new Date(orderExpiry).getTime() / 1000) : 0;
         
         await contractMakeOrder(
-          selectedGetToken,  // tokenGet
-          isBuyOrder ? porkAmount : gasAmount,            // amountGet - use porkAmount for buy, gasAmount for sell
-          selectedGiveToken,  // tokenGive
-          isBuyOrder ? gasAmount : porkAmount,            // amountGive - use gasAmount for buy, porkAmount for sell
-          0,                        // expiry
+          selectedGetToken,
+          receiveNum.toString(),
+          selectedGiveToken,
+          payNum.toString(),
+          expirTime,
           isPrivateOrder ? privateTakerAddress : '0x0000000000000000000000000000000000000000'
         );
 
@@ -552,20 +560,13 @@ export default function Dex() {
             
             const fetchedOrders = await Promise.all(orderPromises);
             const orders = fetchedOrders.map((order, idx) => {
-              const isBuy = order.tokenGet === PFORK_TOKEN_ADDRESS;
-              const isSell = order.tokenGive === PFORK_TOKEN_ADDRESS;
               const amountGet = parseFloat(formatUnits(order.amountGet, 18));
               const amountGive = parseFloat(formatUnits(order.amountGive, 18));
               
-              // Price is always GAS per PFORK
-              let price = 0;
-              if (isBuy) {
-                // BUY: Getting PFORK, Giving GAS → price = GAS / PFORK
-                price = amountGive / amountGet;
-              } else if (isSell) {
-                // SELL: Getting GAS, Giving PFORK → price = GAS / PFORK
-                price = amountGet / amountGive;
-              }
+              const isBuyOrder = order.tokenGet.toLowerCase() === selectedGetToken.toLowerCase();
+              const price = isBuyOrder 
+                ? amountGive / amountGet
+                : amountGet / amountGive;
               
               return {
                 id: start + idx,
@@ -574,14 +575,12 @@ export default function Dex() {
                 amountGet: amountGet.toString(),
                 tokenGive: order.tokenGive,
                 amountGive: amountGive.toString(),
-                isSell,
-                isBuy,
                 price: isNaN(price) ? 0 : price,
               };
             });
 
             // Auto-fill matching orders
-            await autoFillMatches(isBuyOrder, porkNum, gasNum, orders);
+            await autoFillMatches(receiveNum, payNum, orders);
           } catch (e) {
             console.log('Auto-fill failed:', e);
           }
@@ -602,13 +601,16 @@ export default function Dex() {
 
       toast({
         title: "Order Placed",
-        description: `${activeOrderTab.toUpperCase()} order for ${porkAmount} PFORK submitted!`,
+        description: `${activeOrderTab.toUpperCase()} order submitted!`,
         className: "bg-black border-emerald-900 text-emerald-200 font-mono"
       });
 
       // Clear inputs
-      setGasAmount("");
-      setPorkAmount("");
+      setPayAmount("");
+      setReceiveAmount("");
+      setOrderExpiry("");
+      setIsPrivateOrder(false);
+      setPrivateTakerAddress("");
       
       // Refetch balances, order book, trades and chart
       setTimeout(() => {
@@ -1261,9 +1263,9 @@ export default function Dex() {
                         type="number" 
                         placeholder="0.00"
                         className="bg-black/50 border-red-900/50 text-right pr-16 text-xl font-mono focus-visible:ring-red-500 focus-visible:border-red-500 h-12 transition-all group-hover:border-red-700"
-                        value={gasAmount}
-                        onChange={(e) => handleGasAmountChange(e.target.value)}
-                        data-testid="input-gas-amount"
+                        value={payAmount}
+                        onChange={(e) => handlePayAmountChange(e.target.value)}
+                        data-testid="input-pay-amount"
                       />
                       <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
                          <div className="w-px h-4 bg-red-900/50"></div>
@@ -1292,9 +1294,9 @@ export default function Dex() {
                         type="number" 
                         placeholder="0.00"
                         className="bg-black/50 border-red-900/50 text-right pr-16 text-xl font-mono focus-visible:ring-red-500 focus-visible:border-red-500 h-12 transition-all group-hover:border-red-700"
-                        value={porkAmount}
-                        onChange={(e) => handlePorkAmountChange(e.target.value)}
-                        data-testid="input-pfork-amount"
+                        value={receiveAmount}
+                        onChange={(e) => handleReceiveAmountChange(e.target.value)}
+                        data-testid="input-receive-amount"
                       />
                       <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
                          <div className="w-px h-4 bg-red-900/50"></div>
@@ -1369,7 +1371,7 @@ export default function Dex() {
 
                   <Button 
                     onClick={handlePlaceOrder}
-                    disabled={makeOrderLoading || !gasAmount || !porkAmount}
+                    disabled={makeOrderLoading || !payAmount || !receiveAmount}
                     className="w-full bg-gradient-to-r from-red-700 to-red-600 hover:from-red-600 hover:to-red-500 text-white font-heading text-xl tracking-[0.2em] py-8 shadow-[0_0_20px_rgba(220,38,38,0.4)] hover:shadow-[0_0_30px_rgba(220,38,38,0.6)] transition-all border border-red-500/20 group relative overflow-hidden disabled:opacity-50 disabled:cursor-not-allowed"
                     data-testid="button-engage-order"
                   >
@@ -1419,8 +1421,8 @@ export default function Dex() {
                         type="number" 
                         placeholder="0.00"
                         className="bg-black/50 border-red-900/50 text-right pr-16 text-xl font-mono focus-visible:ring-red-500 focus-visible:border-red-500 h-12 transition-all group-hover:border-red-700"
-                        value={porkAmount}
-                        onChange={(e) => handlePorkAmountChange(e.target.value)}
+                        value={payAmount}
+                        onChange={(e) => handlePayAmountChange(e.target.value)}
                       />
                       <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
                          <div className="w-px h-4 bg-red-900/50"></div>
@@ -1434,13 +1436,13 @@ export default function Dex() {
                        <div className="w-full border-t border-red-900/20"></div>
                     </div>
                     <div className="relative bg-black p-2 rounded-full border border-red-900/30 text-red-500 text-[10px] text-red-500/60">
-                       ≈ {gasAmount ? parseFloat(gasAmount).toFixed(4) : "0.00"} {getTokenSymbol(selectedGetToken, availableTokens)}
+                       ≈ {receiveAmount ? parseFloat(receiveAmount).toFixed(4) : "0.00"} {getTokenSymbol(selectedGetToken, availableTokens)}
                     </div>
                   </div>
 
                   <Button 
                     onClick={handlePlaceOrder}
-                    disabled={makeOrderLoading || !gasAmount || !porkAmount}
+                    disabled={makeOrderLoading || !payAmount || !receiveAmount}
                     className="w-full bg-gradient-to-r from-red-700 to-red-600 hover:from-red-600 hover:to-red-500 text-white font-heading text-xl tracking-[0.2em] py-8 shadow-[0_0_20px_rgba(220,38,38,0.4)] hover:shadow-[0_0_30px_rgba(220,38,38,0.6)] transition-all border border-red-500/20 group relative overflow-hidden disabled:opacity-50 disabled:cursor-not-allowed"
                     data-testid="button-place-sell"
                   >
