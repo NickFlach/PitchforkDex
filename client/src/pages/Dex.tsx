@@ -261,9 +261,12 @@ export default function Dex() {
   // Auto-calculate PFORK amount based on GAS input
   const handleGasAmountChange = (value: string) => {
     setGasAmount(value);
-    if (value && !isNaN(parseFloat(value)) && CURRENT_PRICE > 0) {
-      const calculated = (parseFloat(value) / CURRENT_PRICE).toString();
-      setPorkAmount(calculated);
+    if (value && !isNaN(parseFloat(value))) {
+      const price = parseFloat(customPrice) || CURRENT_PRICE;
+      if (price > 0) {
+        const calculated = (parseFloat(value) / price).toString();
+        setPorkAmount(calculated);
+      }
     } else {
       setPorkAmount("");
     }
@@ -273,7 +276,8 @@ export default function Dex() {
   const handlePorkAmountChange = (value: string) => {
     setPorkAmount(value);
     if (value && !isNaN(parseFloat(value))) {
-      const calculated = (parseFloat(value) * CURRENT_PRICE).toString();
+      const price = parseFloat(customPrice) || CURRENT_PRICE;
+      const calculated = (parseFloat(value) * price).toString();
       setGasAmount(calculated);
     } else {
       setGasAmount("");
