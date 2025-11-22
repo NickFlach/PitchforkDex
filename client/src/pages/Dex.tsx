@@ -665,77 +665,77 @@ export default function Dex() {
     }
   };
 
-  // Initialize TradingView chart and update with trade history
+  // Initialize TradingView chart with real trade history
   useEffect(() => {
-    if (!chartContainerRef.current) return;
-    
-    // Only create chart if it doesn't exist yet
-    if (!chartInstance) {
+    if (!chartContainerRef.current || !tradeHistoryData || tradeHistoryData.length === 0) {
+      return;
+    }
+
+    try {
+      // Dispose of old chart if exists
+      if (chartInstance) {
+        try {
+          chartInstance.remove();
+        } catch (e) {
+          // ignore disposal errors
+        }
+      }
+
+      // Create chart
       const chart = createChart(chartContainerRef.current, {
         layout: {
           background: { color: '#000000' },
           textColor: '#ef4444',
         },
         width: chartContainerRef.current.clientWidth,
-        height: chartContainerRef.current.clientHeight,
-        timeScale: { timeVisible: true, secondsVisible: true },
+        height: Math.max(300, chartContainerRef.current.clientHeight),
+        timeScale: {
+          timeVisible: true,
+          secondsVisible: true,
+        },
       });
-      
+
+      // Add line series for price data
       const lineSeries = chart.addLineSeries({
         color: '#ef4444',
         lineWidth: 2,
       });
-      
-      // Convert trade history to chart data (group by time windows and calculate OHLC)
-      const chartData: any[] = [];
-      if (tradeHistoryData && tradeHistoryData.length > 0) {
-        // For line chart, we just use prices sorted by timestamp
-        const sortedTrades = [...tradeHistoryData].reverse(); // Reverse to get chronological order
-        sortedTrades.forEach((trade: any, index: number) => {
-          chartData.push({
-            time: Math.floor(Date.now() / 1000) - (sortedTrades.length - index) * 60, // Space out by 1 minute each
-            value: trade.price || 0,
-          });
-        });
-      }
-      
+
+      // Format real trade data for chart
+      const sortedTrades = [...tradeHistoryData].reverse();
+      const chartData = sortedTrades.map((trade: any, idx: number) => ({
+        time: Math.floor(Date.now() / 1000) - (sortedTrades.length - idx - 1) * 60,
+        value: parseFloat(trade.price) || 0,
+      }));
+
+      // Set data and fit content
       if (chartData.length > 0) {
         lineSeries.setData(chartData);
+        chart.timeScale().fitContent();
       }
-      
-      chart.timeScale().fitContent();
+
       setChartInstance(chart);
-      
-      // Handle window resize
+
+      // Handle resize
       const handleResize = () => {
-        if (chartContainerRef.current) {
-          chart.applyOptions({
-            width: chartContainerRef.current.clientWidth,
-            height: chartContainerRef.current.clientHeight,
-          });
+        if (chartContainerRef.current && chart) {
+          try {
+            chart.applyOptions({
+              width: chartContainerRef.current.clientWidth,
+              height: Math.max(300, chartContainerRef.current.clientHeight),
+            });
+          } catch (e) {
+            // ignore resize errors
+          }
         }
       };
-      
+
       window.addEventListener('resize', handleResize);
       return () => window.removeEventListener('resize', handleResize);
-    } else if (tradeHistoryData.length > 0) {
-      // Update existing chart with new trade data
-      const lineSeries = chartInstance.series()[0];
-      const chartData: any[] = [];
-      const sortedTrades = [...tradeHistoryData].reverse();
-      sortedTrades.forEach((trade: any, index: number) => {
-        chartData.push({
-          time: Math.floor(Date.now() / 1000) - (sortedTrades.length - index) * 60,
-          value: trade.price || 0,
-        });
-      });
-      
-      if (chartData.length > 0) {
-        lineSeries.setData(chartData);
-        chartInstance.timeScale().fitContent();
-      }
+    } catch (error) {
+      console.error('Chart initialization error:', error);
     }
-  }, [tradeHistoryData, chartInstance]);
+  }, [tradeHistoryData]);
 
   const handleDepositPfork = async () => {
     if (!depositPforkAmount || parseFloat(depositPforkAmount) <= 0) {
