@@ -579,10 +579,10 @@ export default function Dex() {
         }
 
       } else {
-        // Market order: fill an existing order from the book
-        if (ORDER_BOOK.asks.length > 0) {
-          const firstAsk = ORDER_BOOK.asks[0];
-          console.log(`Filling market order at price ${firstAsk.price}`);
+        // Market order: fill against live order book
+        const availableOrders = orderBookData.filter((o: any) => !o.isFilled);
+        if (availableOrders.length > 0) {
+          console.log(`Market order will fill against ${availableOrders.length} available orders`);
           toast({
             title: "Market Order",
             description: "Market orders will fill against best available prices",
