@@ -111,6 +111,31 @@ export default function Dex() {
   const [tickerIndex, setTickerIndex] = useState(0);
   const [showDisconnect, setShowDisconnect] = useState(false);
   
+  // Token switching state
+  const [availableTokens, setAvailableTokens] = useState<any[]>([]);
+  const [selectedGetToken, setSelectedGetToken] = useState(PFORK_TOKEN_ADDRESS);
+  const [selectedGiveToken, setSelectedGiveToken] = useState(NATIVE_GAS);
+  const [tokensLoading, setTokensLoading] = useState(false);
+  
+  // Load available tokens on mount
+  useEffect(() => {
+    const loadTokens = async () => {
+      setTokensLoading(true);
+      try {
+        const res = await fetch("/api/tokens");
+        if (res.ok) {
+          const tokens = await res.json();
+          setAvailableTokens(tokens);
+        }
+      } catch (error) {
+        console.error("Failed to load tokens:", error);
+      } finally {
+        setTokensLoading(false);
+      }
+    };
+    loadTokens();
+  }, []);
+  
   // Advanced Order Settings
   const [orderExpiry, setOrderExpiry] = useState("");
   const [isPrivateOrder, setIsPrivateOrder] = useState(false);
