@@ -160,14 +160,25 @@ export default function Dex() {
   // Track current tabs value for programmatic control
   const [tabsValue, setTabsValue] = useState("deposit");
   
-  // Current market price calculated from actual market action (last trade price)
+  // Current market price calculated from actual market action (last trade price for selected pair)
   const CURRENT_PRICE = useMemo(() => {
     if (tradeHistoryData && tradeHistoryData.length > 0) {
-      const lastTrade = tradeHistoryData[0];
-      return lastTrade.price || 0.0040;
+      // Filter trades for the selected token pair
+      const pairTrades = tradeHistoryData.filter((trade: any) => {
+        const isBuyOrder = trade.tokenGet?.toLowerCase() === selectedGetToken.toLowerCase();
+        const isSellOrder = trade.tokenGive?.toLowerCase() === selectedGetToken.toLowerCase();
+        const isCorrectPair = 
+          (isBuyOrder && trade.tokenGive?.toLowerCase() === selectedGiveToken.toLowerCase()) ||
+          (isSellOrder && trade.tokenGet?.toLowerCase() === selectedGiveToken.toLowerCase());
+        return isCorrectPair;
+      });
+      
+      if (pairTrades.length > 0) {
+        return pairTrades[0].price || 0;
+      }
     }
-    return 0.0040;
-  }, [tradeHistoryData]);
+    return 0;
+  }, [tradeHistoryData, selectedGetToken, selectedGiveToken]);
 
   // Calculate total trading volume
   const totalVolume = useMemo(() => {
