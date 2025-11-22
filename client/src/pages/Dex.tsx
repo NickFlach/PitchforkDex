@@ -267,9 +267,8 @@ export default function Dex() {
 
   // Auto-fill matching orders after placing a new order
   const autoFillMatches = async (
-    isBuyOrder: boolean,
-    porkAmount: number,
-    gasAmount: number,
+    receiveAmount: number,
+    payAmount: number,
     allOrders: any[]
   ) => {
     if (!address || allOrders.length === 0) {
@@ -277,9 +276,9 @@ export default function Dex() {
       return;
     }
 
-    const myPrice = gasAmount / porkAmount; // GAS per PFORK
-    let remainingAmount = porkAmount;
-    console.log(`Auto-matching: ${isBuyOrder ? 'BUY' : 'SELL'} order at price ${myPrice.toFixed(4)}, amount ${remainingAmount}`);
+    const myPrice = payAmount / receiveAmount;
+    let remainingAmount = receiveAmount;
+    console.log(`Auto-matching order at price ${myPrice.toFixed(4)}, amount ${remainingAmount}`);
 
     for (const order of allOrders) {
       if (remainingAmount <= 0.0001) break;
