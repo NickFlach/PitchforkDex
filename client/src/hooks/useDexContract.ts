@@ -336,7 +336,7 @@ export function useTradeHistory() {
       }
       
       // Sort by timestamp, most recent first, keep last 20
-      setTrades(parsedTrades.slice(0, 20));
+      setTrades(parsedTrades.sort((a, b) => b.timestamp - a.timestamp).slice(0, 20));
     } catch (error) {
       console.error('Failed to fetch trades:', error);
     } finally {
