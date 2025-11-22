@@ -736,7 +736,7 @@ export default function Dex() {
                   <div className="text-center text-red-500/50 text-xs py-4">Loading orders...</div>
                 ) : processedOrderBook.bids.length === 0 ? (
                   <div className="text-center text-red-500/50 text-xs py-4">No buy orders</div>
-                ) : processedOrderBook.bids.map((bid, i) => (
+                ) : [...processedOrderBook.bids].reverse().map((bid, i) => (
                   <div key={`bid-${bid.id || i}`} onClick={() => handleClickBid(bid)} className="grid grid-cols-3 text-xs hover:bg-green-900/10 cursor-pointer relative group transition-colors p-1">
                     <div className="absolute right-0 top-0 bottom-0 bg-green-900/5 z-0 transition-all duration-500" style={{ width: `${Math.random() * 60}%` }} />
                     <div className="relative z-10 flex items-center gap-1 pl-1">
