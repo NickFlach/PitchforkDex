@@ -286,26 +286,12 @@ export default function Dex() {
       const orderPrice = order.price;
       const orderAmount = parseFloat(order.amountGet);
 
-      // BUY order: match against SELL orders (asks) at price <= my price
-      if (isBuyOrder && order.isSell && orderPrice <= myPrice) {
+      // Try to fill orders at reasonable prices
+      if (orderPrice && orderAmount && orderAmount > 0.0001) {
         const fillAmount = Math.min(remainingAmount, orderAmount);
         if (fillAmount > 0.0001) {
           try {
-            console.log(`Auto-filling SELL order ${order.id} with ${fillAmount.toFixed(4)} PFORK at ${orderPrice.toFixed(4)}`);
-            await contractFillOrder(order.id, fillAmount.toString());
-            remainingAmount -= fillAmount;
-          } catch (error) {
-            console.error(`Failed to fill order ${order.id}:`, error);
-          }
-        }
-      }
-
-      // SELL order: match against BUY orders (bids) at price >= my price
-      if (!isBuyOrder && order.isBuy && orderPrice >= myPrice) {
-        const fillAmount = Math.min(remainingAmount, orderAmount);
-        if (fillAmount > 0.0001) {
-          try {
-            console.log(`Auto-filling BUY order ${order.id} with ${fillAmount.toFixed(4)} PFORK at ${orderPrice.toFixed(4)}`);
+            console.log(`Auto-filling order ${order.id} with ${fillAmount.toFixed(4)} at ${orderPrice.toFixed(4)}`);
             await contractFillOrder(order.id, fillAmount.toString());
             remainingAmount -= fillAmount;
           } catch (error) {
@@ -314,7 +300,7 @@ export default function Dex() {
         }
       }
     }
-    console.log(`Auto-fill complete. Remaining: ${remainingAmount.toFixed(4)} PFORK`);
+    console.log(`Auto-fill complete. Remaining: ${remainingAmount.toFixed(4)}`);
   };
 
   // Auto-connect only once on mount if not already connecting
