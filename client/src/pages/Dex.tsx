@@ -1141,12 +1141,12 @@ export default function Dex() {
                     </div>
                     <div className="space-y-2">
                       <label className="text-xs text-red-400/70 uppercase font-bold">You Give</label>
-                      <Select value={selectedGiveToken} onValueChange={setSelectedGiveToken}>
+                      <Select value={selectedGiveToken} onValueChange={handleGiveTokenChange}>
                         <SelectTrigger className="bg-black/50 border-red-900/50 text-red-400 text-xs h-10">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent className="bg-black border-red-900 text-red-400">
-                          {availableTokens.map((token) => (
+                          {getAllowedTokensForOtherSide(selectedGetToken, availableTokens).map((token) => (
                             <SelectItem key={token.address} value={token.address} className="text-red-400">
                               {token.symbol} - {token.name}
                             </SelectItem>
