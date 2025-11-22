@@ -95,6 +95,22 @@ function getTokenSymbol(address: string, tokens: any[], fallback: string = "???"
   return token?.symbol || fallback;
 }
 
+// Base tokens that can trade with any token
+function isBaseToken(address: string): boolean {
+  return address.toLowerCase() === PFORK_TOKEN_ADDRESS.toLowerCase() || 
+         address.toLowerCase() === NATIVE_GAS.toLowerCase();
+}
+
+// Get allowed tokens to trade against (base tokens + optionally other if one side is base)
+function getAllowedTokensForOtherSide(selectedToken: string, allTokens: any[]): any[] {
+  // If selected is a base token, allow any token
+  if (isBaseToken(selectedToken)) {
+    return allTokens;
+  }
+  // If selected is NOT base, only allow base tokens
+  return allTokens.filter(t => isBaseToken(t.address));
+}
+
 export default function Dex() {
   const [, setLocation] = useLocation();
   const { address, isConnected, isConnecting, connect, disconnect, selectedRpc, setSelectedRpc, provider } = useWeb3();
@@ -145,6 +161,28 @@ export default function Dex() {
   // Fetch balances for selected tokens
   const { balance: selectedGiveTokenBalance, refetch: refetchGiveTokenBalance } = useTokenBalance(selectedGiveToken);
   const { balance: selectedGetTokenBalance, refetch: refetchGetTokenBalance } = useTokenBalance(selectedGetToken);
+
+  // Handler for Get token selection - auto-swap if needed
+  const handleGetTokenChange = (newGetToken: string) => {
+    if (newGetToken === selectedGiveToken) {
+      // If selecting same token, swap the pair
+      setSelectedGetToken(selectedGiveToken);
+      setSelectedGiveToken(newGetToken);
+    } else {
+      setSelectedGetToken(newGetToken);
+    }
+  };
+
+  // Handler for Give token selection - auto-swap if needed
+  const handleGiveTokenChange = (newGiveToken: string) => {
+    if (newGiveToken === selectedGetToken) {
+      // If selecting same token, swap the pair
+      setSelectedGiveToken(selectedGetToken);
+      setSelectedGetToken(newGiveToken);
+    } else {
+      setSelectedGiveToken(newGiveToken);
+    }
+  };
   
   // Advanced Order Settings
   const [orderExpiry, setOrderExpiry] = useState("");
