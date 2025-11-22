@@ -89,6 +89,12 @@ const NEWS_TICKER = [
   "THE REVOLUTION WILL BE TOKENIZED"
 ];
 
+// Helper to get token symbol by address
+function getTokenSymbol(address: string, tokens: any[], fallback: string = "???"): string {
+  const token = tokens.find(t => t.address?.toLowerCase() === address?.toLowerCase());
+  return token?.symbol || fallback;
+}
+
 export default function Dex() {
   const [, setLocation] = useLocation();
   const { address, isConnected, isConnecting, connect, disconnect, selectedRpc, setSelectedRpc, provider } = useWeb3();
@@ -446,10 +452,10 @@ export default function Dex() {
         // For SELL: Get GAS, Give PFORK
         
         await contractMakeOrder(
-          isBuyOrder ? PFORK_TOKEN_ADDRESS : NATIVE_GAS,  // tokenGet
-          isBuyOrder ? porkAmount : gasAmount,            // amountGet
-          isBuyOrder ? NATIVE_GAS : PFORK_TOKEN_ADDRESS,  // tokenGive
-          isBuyOrder ? gasAmount : porkAmount,            // amountGive
+          selectedGetToken,  // tokenGet
+          isBuyOrder ? porkAmount : gasAmount,            // amountGet - use porkAmount for buy, gasAmount for sell
+          selectedGiveToken,  // tokenGive
+          isBuyOrder ? gasAmount : porkAmount,            // amountGive - use gasAmount for buy, porkAmount for sell
           0,                        // expiry
           isPrivateOrder ? privateTakerAddress : '0x0000000000000000000000000000000000000000'
         );
@@ -1057,8 +1063,41 @@ export default function Dex() {
               {/* Buy/Sell Tab Contents */}
               <TabsContent value="buy" className="p-6 space-y-6 flex-1">
                 <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <label className="text-xs text-red-400/70 uppercase font-bold">You Get</label>
+                      <Select value={selectedGetToken} onValueChange={setSelectedGetToken}>
+                        <SelectTrigger className="bg-black/50 border-red-900/50 text-red-400 text-xs h-10">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className="bg-black border-red-900 text-red-400">
+                          {availableTokens.map((token) => (
+                            <SelectItem key={token.address} value={token.address} className="text-red-400">
+                              {token.symbol} - {token.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs text-red-400/70 uppercase font-bold">You Give</label>
+                      <Select value={selectedGiveToken} onValueChange={setSelectedGiveToken}>
+                        <SelectTrigger className="bg-black/50 border-red-900/50 text-red-400 text-xs h-10">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className="bg-black border-red-900 text-red-400">
+                          {availableTokens.map((token) => (
+                            <SelectItem key={token.address} value={token.address} className="text-red-400">
+                              {token.symbol} - {token.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
                   <div className="space-y-2">
-                    <label className="text-xs text-red-400/70 uppercase font-bold">Price (GAS per PFORK)</label>
+                    <label className="text-xs text-red-400/70 uppercase font-bold">Price ({getTokenSymbol(selectedGiveToken, availableTokens, "???")} per {getTokenSymbol(selectedGetToken, availableTokens, "???")})</label>
                     <div className="relative">
                       <Input 
                         type="number" 
@@ -1249,8 +1288,41 @@ export default function Dex() {
 
               <TabsContent value="sell" className="p-6 space-y-6 flex-1">
                 <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <label className="text-xs text-red-400/70 uppercase font-bold">You Get</label>
+                      <Select value={selectedGetToken} onValueChange={setSelectedGetToken}>
+                        <SelectTrigger className="bg-black/50 border-red-900/50 text-red-400 text-xs h-10">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className="bg-black border-red-900 text-red-400">
+                          {availableTokens.map((token) => (
+                            <SelectItem key={token.address} value={token.address} className="text-red-400">
+                              {token.symbol} - {token.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs text-red-400/70 uppercase font-bold">You Give</label>
+                      <Select value={selectedGiveToken} onValueChange={setSelectedGiveToken}>
+                        <SelectTrigger className="bg-black/50 border-red-900/50 text-red-400 text-xs h-10">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className="bg-black border-red-900 text-red-400">
+                          {availableTokens.map((token) => (
+                            <SelectItem key={token.address} value={token.address} className="text-red-400">
+                              {token.symbol} - {token.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
                   <div className="space-y-2">
-                    <label className="text-xs text-red-400/70 uppercase font-bold">Price (GAS per PFORK)</label>
+                    <label className="text-xs text-red-400/70 uppercase font-bold">Price ({getTokenSymbol(selectedGiveToken, availableTokens, "???")} per {getTokenSymbol(selectedGetToken, availableTokens, "???")})</label>
                     <div className="relative">
                       <Input 
                         type="number" 
