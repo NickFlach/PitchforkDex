@@ -98,14 +98,35 @@ function isBaseToken(address: string): boolean {
          address.toLowerCase() === NATIVE_GAS.toLowerCase();
 }
 
-// Get allowed tokens to trade against (base tokens + optionally other if one side is base)
-function getAllowedTokensForOtherSide(selectedToken: string, allTokens: any[]): any[] {
-  // If selected is a base token, allow any token
-  if (isBaseToken(selectedToken)) {
-    return allTokens;
+// Generate all valid trading pairs from available tokens
+function generatePairs(allTokens: any[]): string[] {
+  const pairs: string[] = [];
+  const baseTokenAddresses = [PFORK_TOKEN_ADDRESS, NATIVE_GAS];
+  
+  allTokens.forEach((token) => {
+    // GAS pairs: GAS/PFORK, GAS/token (except if token is PFORK or GAS)
+    if (!isBaseToken(token.address)) {
+      pairs.push(`${NATIVE_GAS}/${token.address}`);
+    }
+    
+    // PFORK pairs: PFORK/GAS, PFORK/token (except if token is GAS or PFORK)
+    if (!isBaseToken(token.address)) {
+      pairs.push(`${PFORK_TOKEN_ADDRESS}/${token.address}`);
+    }
+  });
+  
+  // Add the primary pair GAS/PFORK if not already present
+  if (!pairs.includes(`${NATIVE_GAS}/${PFORK_TOKEN_ADDRESS}`)) {
+    pairs.unshift(`${NATIVE_GAS}/${PFORK_TOKEN_ADDRESS}`);
   }
-  // If selected is NOT base, only allow base tokens
-  return allTokens.filter(t => isBaseToken(t.address));
+  
+  return pairs;
+}
+
+// Get token1 and token2 from pair string
+function getPairTokens(pair: string): [string, string] {
+  const [token1, token2] = pair.split('/');
+  return [token1, token2];
 }
 
 export default function Dex() {
@@ -136,9 +157,15 @@ export default function Dex() {
   
   // Token switching state
   const [availableTokens, setAvailableTokens] = useState<any[]>([]);
-  const [selectedGetToken, setSelectedGetToken] = useState(PFORK_TOKEN_ADDRESS);
-  const [selectedGiveToken, setSelectedGiveToken] = useState(NATIVE_GAS);
+  const [selectedPair, setSelectedPair] = useState(`${NATIVE_GAS}/${PFORK_TOKEN_ADDRESS}`);
+  const [isReversed, setIsReversed] = useState(false);
   const [tokensLoading, setTokensLoading] = useState(false);
+  
+  // Derive get/give tokens from selected pair and direction
+  const [selectedGetToken, selectedGiveToken] = useMemo(() => {
+    const [token1, token2] = getPairTokens(selectedPair);
+    return isReversed ? [token2, token1] : [token1, token2];
+  }, [selectedPair, isReversed]);
   
   // Load available tokens on mount
   useEffect(() => {
@@ -162,27 +189,10 @@ export default function Dex() {
   // Fetch balances for selected tokens
   const { balance: selectedGiveTokenBalance, refetch: refetchGiveTokenBalance } = useTokenBalance(selectedGiveToken);
   const { balance: selectedGetTokenBalance, refetch: refetchGetTokenBalance } = useTokenBalance(selectedGetToken);
-
-  // Handler for Get token selection - auto-swap if needed
-  const handleGetTokenChange = (newGetToken: string) => {
-    if (newGetToken === selectedGiveToken) {
-      // If selecting same token, swap the pair
-      setSelectedGetToken(selectedGiveToken);
-      setSelectedGiveToken(newGetToken);
-    } else {
-      setSelectedGetToken(newGetToken);
-    }
-  };
-
-  // Handler for Give token selection - auto-swap if needed
-  const handleGiveTokenChange = (newGiveToken: string) => {
-    if (newGiveToken === selectedGetToken) {
-      // If selecting same token, swap the pair
-      setSelectedGiveToken(selectedGetToken);
-      setSelectedGetToken(newGiveToken);
-    } else {
-      setSelectedGiveToken(newGiveToken);
-    }
+  
+  // Handler to flip direction
+  const handleFlipDirection = () => {
+    setIsReversed(!isReversed);
   };
   
   // Advanced Order Settings
@@ -1174,37 +1184,25 @@ export default function Dex() {
               {/* Buy/Sell Tab Contents */}
               <TabsContent value="buy" className="p-6 space-y-6 flex-1">
                 <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-2">
-                      <label className="text-xs text-red-400/70 uppercase font-bold">You Get</label>
-                      <Select value={selectedGetToken} onValueChange={handleGetTokenChange}>
-                        <SelectTrigger className="bg-black/50 border-red-900/50 text-red-400 text-xs h-10">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent className="bg-black border-red-900 text-red-400">
-                          {getAllowedTokensForOtherSide(selectedGiveToken, availableTokens).map((token) => (
-                            <SelectItem key={token.address} value={token.address} className="text-red-400">
-                              {token.symbol} - {token.name}
+                  <div className="space-y-2">
+                    <label className="text-xs text-red-400/70 uppercase font-bold">Trading Pair</label>
+                    <Select value={selectedPair} onValueChange={setSelectedPair}>
+                      <SelectTrigger className="bg-black/50 border-red-900/50 text-red-400 text-xs h-10">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className="bg-black border-red-900 text-red-400 max-h-56">
+                        {generatePairs(availableTokens).map((pair) => {
+                          const [t1, t2] = getPairTokens(pair);
+                          const sym1 = getTokenSymbol(t1, availableTokens, "???");
+                          const sym2 = getTokenSymbol(t2, availableTokens, "???");
+                          return (
+                            <SelectItem key={pair} value={pair} className="text-red-400">
+                              {sym1} / {sym2}
                             </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-2">
-                      <label className="text-xs text-red-400/70 uppercase font-bold">You Give</label>
-                      <Select value={selectedGiveToken} onValueChange={handleGiveTokenChange}>
-                        <SelectTrigger className="bg-black/50 border-red-900/50 text-red-400 text-xs h-10">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent className="bg-black border-red-900 text-red-400">
-                          {getAllowedTokensForOtherSide(selectedGetToken, availableTokens).map((token) => (
-                            <SelectItem key={token.address} value={token.address} className="text-red-400">
-                              {token.symbol} - {token.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
+                          );
+                        })}
+                      </SelectContent>
+                    </Select>
                   </div>
 
                   <div className="space-y-2">
@@ -1278,10 +1276,10 @@ export default function Dex() {
                     <div className="absolute inset-0 flex items-center">
                        <div className="w-full border-t border-red-900/20"></div>
                     </div>
-                    <div className="relative bg-black p-2 rounded-full border border-red-900/30 text-red-500 cursor-pointer hover:bg-red-900/20 hover:scale-110 transition-all flex flex-col items-center justify-center">
-                       <ArrowRightLeft className="w-4 h-4 rotate-90" />
+                    <button onClick={handleFlipDirection} className="relative bg-black p-2 rounded-full border border-red-900/30 text-red-500 cursor-pointer hover:bg-red-900/20 hover:scale-110 transition-all flex flex-col items-center justify-center" data-testid="button-flip-direction">
+                       <ArrowRightLeft className={`w-4 h-4 transition-transform ${isReversed ? '' : 'rotate-90'}`} />
                        <span className="text-[8px] text-red-500/60 mt-0.5">@ {CURRENT_PRICE.toFixed(4)}</span>
-                    </div>
+                    </button>
                   </div>
 
                   <div className="space-y-2 group">
@@ -1389,18 +1387,10 @@ export default function Dex() {
 
               <TabsContent value="sell" className="p-6 space-y-6 flex-1">
                 <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-2">
-                      <label className="text-xs text-red-400/70 uppercase font-bold">You Get</label>
-                      <div className="bg-black/50 border border-red-900/50 text-red-400 text-xs h-10 rounded flex items-center px-3 font-mono">
-                        {getTokenSymbol(selectedGiveToken, availableTokens)} {/* In sell, you get the token you were giving in buy */}
-                      </div>
-                    </div>
-                    <div className="space-y-2">
-                      <label className="text-xs text-red-400/70 uppercase font-bold">You Give</label>
-                      <div className="bg-black/50 border border-red-900/50 text-red-400 text-xs h-10 rounded flex items-center px-3 font-mono">
-                        {getTokenSymbol(selectedGetToken, availableTokens)} {/* In sell, you give the token you were getting in buy */}
-                      </div>
+                  <div className="space-y-2">
+                    <label className="text-xs text-red-400/70 uppercase font-bold">Trading Pair</label>
+                    <div className="bg-black/50 border border-red-900/50 text-red-400 text-xs h-10 rounded flex items-center px-3 font-mono">
+                      {getTokenSymbol(selectedGiveToken, availableTokens)} / {getTokenSymbol(selectedGetToken, availableTokens)}
                     </div>
                   </div>
 
