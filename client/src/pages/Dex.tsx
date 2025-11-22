@@ -145,8 +145,8 @@ export default function Dex() {
   const chartContainerRef = React.useRef<HTMLDivElement>(null);
   const [chartInstance, setChartInstance] = React.useState<any>(null);
   
-  const [porkAmount, setPorkAmount] = useState("");
-  const [gasAmount, setGasAmount] = useState("");
+  const [payAmount, setPayAmount] = useState("");
+  const [receiveAmount, setReceiveAmount] = useState("");
   const [customPrice, setCustomPrice] = useState("0.0040");
   const [depositGasAmount, setDepositGasAmount] = useState("");
   const [depositPforkAmount, setDepositPforkAmount] = useState("");
@@ -250,8 +250,8 @@ export default function Dex() {
   // Handle clicking an ask (seller's order) - user will BUY
   const handleClickAsk = (ask: any) => {
     setCustomPrice(ask.price.toString());
-    setPorkAmount(ask.amount.toString());
-    setGasAmount((ask.amount * ask.price).toString());
+    setReceiveAmount(ask.amount.toString());
+    setPayAmount((ask.amount * ask.price).toString());
     setActiveOrderTab("buy");
     setTabsValue("buy");
   };
@@ -259,8 +259,8 @@ export default function Dex() {
   // Handle clicking a bid (buyer's order) - user will SELL
   const handleClickBid = (bid: any) => {
     setCustomPrice(bid.price.toString());
-    setPorkAmount(bid.amount.toString());
-    setGasAmount((bid.amount * bid.price).toString());
+    setPayAmount(bid.amount.toString());
+    setReceiveAmount((bid.amount / bid.price).toString());
     setActiveOrderTab("sell");
     setTabsValue("sell");
   };
@@ -353,29 +353,29 @@ export default function Dex() {
     }
   };
 
-  // Auto-calculate PFORK amount based on GAS input
-  const handleGasAmountChange = (value: string) => {
-    setGasAmount(value);
+  // Auto-calculate receive amount based on pay input
+  const handlePayAmountChange = (value: string) => {
+    setPayAmount(value);
     if (value && !isNaN(parseFloat(value))) {
       const price = parseFloat(customPrice) || CURRENT_PRICE;
       if (price > 0) {
         const calculated = (parseFloat(value) / price).toString();
-        setPorkAmount(calculated);
+        setReceiveAmount(calculated);
       }
     } else {
-      setPorkAmount("");
+      setReceiveAmount("");
     }
   };
 
-  // Auto-calculate GAS amount based on PFORK input
-  const handlePorkAmountChange = (value: string) => {
-    setPorkAmount(value);
+  // Auto-calculate pay amount based on receive input
+  const handleReceiveAmountChange = (value: string) => {
+    setReceiveAmount(value);
     if (value && !isNaN(parseFloat(value))) {
       const price = parseFloat(customPrice) || CURRENT_PRICE;
       const calculated = (parseFloat(value) * price).toString();
-      setGasAmount(calculated);
+      setPayAmount(calculated);
     } else {
-      setGasAmount("");
+      setPayAmount("");
     }
   };
 
@@ -631,8 +631,8 @@ export default function Dex() {
   const handleDisconnect = () => {
     disconnect();
     setShowDisconnect(false);
-    setPorkAmount("");
-    setGasAmount("");
+    setPayAmount("");
+    setReceiveAmount("");
     toast({
       title: "Wallet Disconnected",
       description: "Exiting the revolution...",
