@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLocation } from "wouter";
 import { formatUnits } from "ethers";
-import { ArrowRightLeft, TrendingUp, History, Wallet, AlertTriangle, Radio, BookOpen, ShieldAlert, ChevronUp, ChevronDown, Zap, Settings, Clock, Lock, Droplet } from "lucide-react";
+import { ArrowRightLeft, TrendingUp, History, Wallet, AlertTriangle, Radio, BookOpen, ShieldAlert, ChevronUp, ChevronDown, Zap, Settings, Clock, Lock, Droplet, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -212,6 +212,49 @@ export default function Dex() {
   
   // Track which view in the right panel (market trades vs orders)
   const [rightPanelView, setRightPanelView] = useState<"trades" | "orders">("trades");
+  
+  // Get user's open orders (filtered by address)
+  const userOpenOrders = useMemo(() => {
+    if (!orderBookData || !address) return [];
+    return orderBookData.filter((order: any) => 
+      order.trader?.toLowerCase() === address.toLowerCase() && !order.isFilled
+    ).map((order: any) => {
+      const isBuy = order.tokenGet.toLowerCase() === selectedGetToken.toLowerCase();
+      const amount = parseFloat(formatUnits(order.amountGet, 18));
+      const price = isBuy 
+        ? parseFloat(formatUnits(order.amountGive, 18)) / amount
+        : parseFloat(formatUnits(order.amountGet, 18)) / parseFloat(formatUnits(order.amountGive, 18));
+      
+      return {
+        id: order.id,
+        type: isBuy ? 'buy' : 'sell',
+        amount,
+        price: isNaN(price) ? 0 : price,
+        expiry: order.expiry ? Number(order.expiry) : 0,
+        private: order.allowedTaker && order.allowedTaker.toLowerCase() !== '0x0000000000000000000000000000000000000000',
+      };
+    });
+  }, [orderBookData, address, selectedGetToken]);
+
+  // Handle cancel order
+  const handleCancelOrder = async (orderId: number) => {
+    try {
+      await contractCancelOrder(orderId);
+      toast({
+        title: "Order Cancelled",
+        description: `Order #${orderId} has been cancelled`,
+        className: "bg-black border-emerald-900 text-emerald-200 font-mono"
+      });
+      setTimeout(() => refetchOrderBook(), 1500);
+    } catch (error: any) {
+      toast({
+        title: "Cancel Failed",
+        description: error?.message || "Failed to cancel order",
+        variant: "destructive",
+        className: "bg-black border-red-900 text-red-500 font-mono"
+      });
+    }
+  };
   
   // Current market price calculated from actual market action (last trade price for selected pair)
   const CURRENT_PRICE = useMemo(() => {
@@ -987,37 +1030,98 @@ export default function Dex() {
              )}
           </Card>
 
-          {/* Recent Trades */}
+          {/* Recent Trades / Your Orders */}
           <Card className="bg-black/60 border-red-900/30 h-56 flex flex-col backdrop-blur-sm">
              <div className="p-3 border-b border-red-900/20 bg-red-950/10 flex justify-between items-center">
-               <h3 className="text-red-500 font-bold flex items-center gap-2 text-sm uppercase tracking-wider">
-                <History className="w-4 h-4" /> Market Trades
-              </h3>
+               <div className="flex gap-2">
+                 <button
+                   onClick={() => setRightPanelView('trades')}
+                   className={`flex items-center gap-2 text-sm uppercase tracking-wider font-bold px-3 py-1 rounded transition-all ${
+                     rightPanelView === 'trades'
+                       ? 'bg-red-900/30 text-red-500 border border-red-900/50'
+                       : 'text-red-500/50 hover:text-red-500'
+                   }`}
+                   data-testid="button-view-trades"
+                 >
+                   <History className="w-4 h-4" /> Market Trades
+                 </button>
+                 <button
+                   onClick={() => setRightPanelView('orders')}
+                   className={`flex items-center gap-2 text-sm uppercase tracking-wider font-bold px-3 py-1 rounded transition-all ${
+                     rightPanelView === 'orders'
+                       ? 'bg-red-900/30 text-red-500 border border-red-900/50'
+                       : 'text-red-500/50 hover:text-red-500'
+                   }`}
+                   data-testid="button-view-orders"
+                 >
+                   <BookOpen className="w-4 h-4" /> Your Orders
+                 </button>
+               </div>
             </div>
-            
-            <div className="grid grid-cols-4 text-[10px] uppercase text-red-500/50 p-2 border-b border-red-900/10">
-              <span>Price</span>
-              <span className="text-right">Amount</span>
-              <span className="text-right">Time</span>
-              <span className="text-right">Side</span>
-            </div>
-            
-            <div className="overflow-y-auto flex-1 p-2 space-y-0.5 scrollbar-hide">
-              {tradesLoading ? (
-                <div className="text-center text-red-500/50 text-xs py-4">Loading trades...</div>
-              ) : tradeHistoryData.length === 0 ? (
-                <div className="text-center text-red-500/50 text-xs py-4">No recent trades</div>
-              ) : (
-                tradeHistoryData.map((trade, i) => (
-                  <div key={trade.id || i} className="grid grid-cols-4 text-xs hover:bg-red-900/10 p-1 border-b border-red-900/5 last:border-0">
-                    <span className={`font-mono ${trade.type === 'buy' ? "text-emerald-500" : "text-red-400"}`}>{trade.price.toFixed(4)}</span>
-                    <span className="text-right text-red-200/70 font-mono">{trade.amount.toLocaleString()}</span>
-                    <span className="text-right text-red-200/40">{trade.time}</span>
-                    <span className={`text-right uppercase text-[10px] font-bold ${trade.type === 'buy' ? "text-emerald-500" : "text-red-400"}`}>{trade.type}</span>
-                  </div>
-                ))
-              )}
-            </div>
+
+            {rightPanelView === 'trades' ? (
+              <>
+                <div className="grid grid-cols-4 text-[10px] uppercase text-red-500/50 p-2 border-b border-red-900/10">
+                  <span>Price</span>
+                  <span className="text-right">Amount</span>
+                  <span className="text-right">Time</span>
+                  <span className="text-right">Side</span>
+                </div>
+                
+                <div className="overflow-y-auto flex-1 p-2 space-y-0.5 scrollbar-hide">
+                  {tradesLoading ? (
+                    <div className="text-center text-red-500/50 text-xs py-4">Loading trades...</div>
+                  ) : tradeHistoryData.length === 0 ? (
+                    <div className="text-center text-red-500/50 text-xs py-4">No recent trades</div>
+                  ) : (
+                    tradeHistoryData.map((trade, i) => (
+                      <div key={trade.id || i} className="grid grid-cols-4 text-xs hover:bg-red-900/10 p-1 border-b border-red-900/5 last:border-0">
+                        <span className={`font-mono ${trade.type === 'buy' ? "text-emerald-500" : "text-red-400"}`}>{trade.price.toFixed(4)}</span>
+                        <span className="text-right text-red-200/70 font-mono">{trade.amount.toLocaleString()}</span>
+                        <span className="text-right text-red-200/40">{trade.time}</span>
+                        <span className={`text-right uppercase text-[10px] font-bold ${trade.type === 'buy' ? "text-emerald-500" : "text-red-400"}`}>{trade.type}</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="grid grid-cols-5 text-[10px] uppercase text-red-500/50 p-2 border-b border-red-900/10">
+                  <span>#ID</span>
+                  <span>Type</span>
+                  <span className="text-right">Price</span>
+                  <span className="text-right">Amount</span>
+                  <span className="text-right">Action</span>
+                </div>
+                
+                <div className="overflow-y-auto flex-1 p-2 space-y-0.5 scrollbar-hide">
+                  {ordersLoading ? (
+                    <div className="text-center text-red-500/50 text-xs py-4">Loading orders...</div>
+                  ) : userOpenOrders.length === 0 ? (
+                    <div className="text-center text-red-500/50 text-xs py-4">No open orders</div>
+                  ) : (
+                    userOpenOrders.map((order, i) => (
+                      <div key={order.id || i} className="grid grid-cols-5 text-xs hover:bg-red-900/10 p-1 border-b border-red-900/5 last:border-0 items-center">
+                        <span className="text-red-200/70 font-mono">#{order.id}</span>
+                        <span className={`uppercase text-[10px] font-bold ${order.type === 'buy' ? "text-emerald-500" : "text-red-400"}`}>{order.type}</span>
+                        <span className="text-right text-red-200/70 font-mono">{order.price.toFixed(4)}</span>
+                        <span className="text-right text-red-200/70 font-mono">{order.amount.toFixed(2)}</span>
+                        <button
+                          onClick={() => handleCancelOrder(order.id)}
+                          disabled={cancelOrderLoading}
+                          className="text-right text-red-500 hover:text-red-300 disabled:opacity-50 transition-colors"
+                          data-testid={`button-cancel-order-${order.id}`}
+                          title="Cancel order"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </>
+            )}
           </Card>
         </div>
 
