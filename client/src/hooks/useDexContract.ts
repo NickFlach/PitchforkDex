@@ -293,7 +293,23 @@ export function useOrderBook() {
       }
       
       const orderResults = await Promise.all(orderPromises);
-      setOrders(orderResults);
+      // Convert BigInt fields to proper values
+      const normalizedOrders = orderResults.map((order: any) => ({
+        id: Number(order.id || 0),
+        trader: order.trader,
+        tokenGet: order.tokenGet,
+        amountGet: order.amountGet,
+        tokenGive: order.tokenGive,
+        amountGive: order.amountGive,
+        timestamp: Number(order.timestamp || 0),
+        isFilled: Boolean(order.isFilled), // Ensure this is a boolean
+        amountFilled: order.amountFilled,
+        expiry: Number(order.expiry || 0),
+        allowedTaker: order.allowedTaker,
+      }));
+      
+      console.log(`Fetched ${orderResults.length} orders from contract. Open orders:`, normalizedOrders.filter((o: any) => !o.isFilled).length);
+      setOrders(normalizedOrders);
     } catch (error) {
       console.error('Failed to fetch orders:', error);
     } finally {

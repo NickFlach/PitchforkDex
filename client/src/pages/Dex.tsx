@@ -216,9 +216,14 @@ export default function Dex() {
   // Get user's open orders (filtered by address)
   const userOpenOrders = useMemo(() => {
     if (!orderBookData || !address) return [];
-    return orderBookData.filter((order: any) => 
-      order.trader?.toLowerCase() === address.toLowerCase() && !order.isFilled
-    ).map((order: any) => {
+    const filtered = orderBookData.filter((order: any) => {
+      const isUserOrder = order.trader?.toLowerCase() === address.toLowerCase();
+      const isOpen = !order.isFilled;
+      if (isUserOrder && !isOpen) {
+        console.log(`Filtered out order #${order.id} - isFilled:`, order.isFilled, 'type:', typeof order.isFilled);
+      }
+      return isUserOrder && isOpen;
+    }).map((order: any) => {
       const isBuy = order.tokenGet.toLowerCase() === selectedGetToken.toLowerCase();
       const amount = parseFloat(formatUnits(order.amountGet, 18));
       const price = isBuy 
@@ -234,6 +239,9 @@ export default function Dex() {
         private: order.allowedTaker && order.allowedTaker.toLowerCase() !== '0x0000000000000000000000000000000000000000',
       };
     });
+    
+    console.log(`User open orders for ${address}:`, filtered.length, filtered);
+    return filtered;
   }, [orderBookData, address, selectedGetToken]);
 
   // Handle cancel order
