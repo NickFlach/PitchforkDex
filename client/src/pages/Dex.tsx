@@ -17,7 +17,7 @@ import TokenManager from "./TokenManager";
 import { DEX_CONTRACT_ADDRESS, EXPLORER_URL, RPC_ENDPOINTS } from "@/config";
 import { NATIVE_GAS, PFORK_TOKEN_ADDRESS } from "@/lib/contracts";
 import { useWeb3 } from "@/contexts/Web3Context";
-import { useDexBalances, useOrderBook, useMakeOrder, useFillOrder, useDepositToken, useWithdrawToken, useTradeHistory, usePriceHistory, useTokenBalance } from "@/hooks/useDexContract";
+import { useDexBalances, useOrderBook, useMakeOrder, useFillOrder, useCancelOrder, useDepositToken, useWithdrawToken, useTradeHistory, usePriceHistory, useTokenBalance } from "@/hooks/useDexContract";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 // Mock Data
@@ -138,6 +138,7 @@ export default function Dex() {
   const { priceData: chartData, loading: chartLoading, refetch: refetchChart } = usePriceHistory();
   const { makeOrder: contractMakeOrder, loading: makeOrderLoading } = useMakeOrder();
   const { fillOrder: contractFillOrder, loading: fillOrderLoading } = useFillOrder();
+  const { cancelOrder: contractCancelOrder, loading: cancelOrderLoading } = useCancelOrder();
   const { depositToken, loading: depositLoading } = useDepositToken();
   const { withdrawToken, loading: withdrawLoading } = useWithdrawToken();
   
@@ -208,6 +209,9 @@ export default function Dex() {
   
   // Track current tabs value for programmatic control
   const [tabsValue, setTabsValue] = useState("deposit");
+  
+  // Track which view in the right panel (market trades vs orders)
+  const [rightPanelView, setRightPanelView] = useState<"trades" | "orders">("trades");
   
   // Current market price calculated from actual market action (last trade price for selected pair)
   const CURRENT_PRICE = useMemo(() => {

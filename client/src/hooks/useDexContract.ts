@@ -149,6 +149,26 @@ export function useFillOrder() {
   return { fillOrder, loading };
 }
 
+export function useCancelOrder() {
+  const { dexContract } = useWeb3();
+  const [loading, setLoading] = useState(false);
+
+  const cancelOrder = useCallback(async (orderId: number) => {
+    if (!dexContract) throw new Error('Contract not initialized');
+    
+    setLoading(true);
+    try {
+      const tx = await dexContract.cancelOrder(orderId);
+      await tx.wait();
+      return tx;
+    } finally {
+      setLoading(false);
+    }
+  }, [dexContract]);
+
+  return { cancelOrder, loading };
+}
+
 export function useDepositToken() {
   const { dexContract, pforkContract, provider } = useWeb3();
   const [loading, setLoading] = useState(false);
