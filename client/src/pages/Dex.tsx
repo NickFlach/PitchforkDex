@@ -696,7 +696,7 @@ export default function Dex() {
       });
 
       // Add line series for price data
-      const lineSeries = chart.addLineSeries({
+      const lineSeries = (chart as any).addLineSeries({
         color: '#ef4444',
         lineWidth: 2,
       });
