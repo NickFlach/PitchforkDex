@@ -20,60 +20,12 @@ import { useWeb3 } from "@/contexts/Web3Context";
 import { useDexBalances, useOrderBook, useMakeOrder, useFillOrder, useCancelOrder, useDepositToken, useWithdrawToken, useTradeHistory, usePriceHistory, useTokenBalance } from "@/hooks/useDexContract";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-// Mock Data
-const ORDER_BOOK = {
-  asks: [
-    { price: 0.0064, amount: 1200, total: 7.68, expiry: 0, private: false },
-    { price: 0.0063, amount: 2100, total: 13.23, expiry: 1735689600, private: false },
-    { price: 0.0062, amount: 3300, total: 20.46, expiry: 0, private: false },
-    { price: 0.0061, amount: 1800, total: 10.98, expiry: 0, private: true }, // RFQ example
-    { price: 0.0060, amount: 2900, total: 17.40, expiry: 0, private: false },
-    { price: 0.0059, amount: 4200, total: 24.78, expiry: 0, private: false },
-    { price: 0.0058, amount: 1500, total: 8.70, expiry: 1735689600, private: false },
-    { price: 0.0057, amount: 3600, total: 20.52, expiry: 0, private: false },
-    { price: 0.0056, amount: 2800, total: 15.68, expiry: 0, private: false },
-    { price: 0.0055, amount: 5100, total: 28.05, expiry: 0, private: false },
-    { price: 0.0054, amount: 2200, total: 11.88, expiry: 0, private: false },
-    { price: 0.0053, amount: 4500, total: 23.85, expiry: 0, private: false },
-    { price: 0.0052, amount: 1900, total: 9.88, expiry: 0, private: false },
-    { price: 0.0051, amount: 3400, total: 17.34, expiry: 0, private: false },
-    { price: 0.0050, amount: 6200, total: 31.00, expiry: 0, private: false },
-    { price: 0.0049, amount: 2600, total: 12.74, expiry: 0, private: false },
-    { price: 0.0048, amount: 4100, total: 19.68, expiry: 0, private: false },
-    { price: 0.0047, amount: 3300, total: 15.51, expiry: 0, private: false },
-    { price: 0.0046, amount: 5800, total: 26.68, expiry: 0, private: false },
-    { price: 0.0045, amount: 12500, total: 56.25, expiry: 0, private: false },
-  ],
-  bids: [
-    { price: 0.0039, amount: 4500, total: 17.55, expiry: 0, private: false },
-    { price: 0.0038, amount: 12000, total: 45.60, expiry: 0, private: false },
-    { price: 0.0037, amount: 6700, total: 24.79, expiry: 1735689600, private: false },
-    { price: 0.0036, amount: 25000, total: 90.00, expiry: 0, private: false },
-    { price: 0.0035, amount: 3300, total: 11.55, expiry: 0, private: false },
-    { price: 0.0034, amount: 5200, total: 17.68, expiry: 0, private: false },
-    { price: 0.0033, amount: 2800, total: 9.24, expiry: 0, private: false },
-    { price: 0.0032, amount: 7100, total: 22.72, expiry: 0, private: false },
-    { price: 0.0031, amount: 3900, total: 12.09, expiry: 0, private: false },
-    { price: 0.0030, amount: 8400, total: 25.20, expiry: 0, private: false },
-    { price: 0.0029, amount: 4600, total: 13.34, expiry: 0, private: false },
-    { price: 0.0028, amount: 6500, total: 18.20, expiry: 0, private: false },
-    { price: 0.0027, amount: 5300, total: 14.31, expiry: 0, private: false },
-    { price: 0.0026, amount: 9200, total: 23.92, expiry: 0, private: false },
-    { price: 0.0025, amount: 3800, total: 9.50, expiry: 0, private: false },
-    { price: 0.0024, amount: 7200, total: 17.28, expiry: 0, private: false },
-    { price: 0.0023, amount: 4400, total: 10.12, expiry: 0, private: false },
-    { price: 0.0022, amount: 8800, total: 19.36, expiry: 0, private: false },
-    { price: 0.0021, amount: 6100, total: 12.81, expiry: 0, private: false },
-    { price: 0.0020, amount: 15000, total: 30.00, expiry: 0, private: false },
-  ]
-};
-
-const RECENT_TRADES = [
-  { price: 0.0040, amount: 500, time: "12:45:32", type: "buy" },
-  { price: 0.0039, amount: 1200, time: "12:45:15", type: "sell" },
-  { price: 0.0040, amount: 3000, time: "12:44:58", type: "buy" },
-  { price: 0.0041, amount: 150, time: "12:44:20", type: "buy" },
-];
+// Clear any cached phantom orders from localStorage on mount
+if (typeof window !== 'undefined') {
+  // Remove cached orders that might be causing ghost entries
+  localStorage.removeItem('orderbook_cache');
+  localStorage.removeItem('phantom_orders');
+}
 
 // TradingView chart will be populated with real trade data
 
