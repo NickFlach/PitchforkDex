@@ -729,7 +729,7 @@ export default function Dex() {
                 </div>
                 <div className="grid grid-cols-3 text-[10px] uppercase text-red-500/50 p-2 border-b border-red-900/10">
                   <span>Price</span>
-                  <span className="text-right">Size</span>
+                  <span className="text-right">Amount</span>
                   <span className="text-right">Total</span>
                 </div>
                 {ordersLoading ? (
@@ -765,7 +765,7 @@ export default function Dex() {
                 </div>
                 <div className="grid grid-cols-3 text-[10px] uppercase text-red-500/50 p-2 border-b border-red-900/10">
                   <span>Price</span>
-                  <span className="text-right">Size</span>
+                  <span className="text-right">Amount</span>
                   <span className="text-right">Total</span>
                 </div>
                 {ordersLoading ? (
