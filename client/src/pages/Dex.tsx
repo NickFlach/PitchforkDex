@@ -717,46 +717,23 @@ export default function Dex() {
               <div className="text-[10px] text-red-500/50 font-mono">PFORK/GAS</div>
             </div>
             
-            <div className="grid grid-cols-3 text-[10px] uppercase text-red-500/50 p-2 border-b border-red-900/10">
-              <span>Price</span>
-              <span className="text-right">Size</span>
-              <span className="text-right">Total</span>
-            </div>
-
-            {/* Asks (Sells) */}
-            <div className="flex-1 overflow-y-auto scrollbar-hide p-2 space-y-0.5">
-              <div className="flex flex-col-reverse">
+            <div className="flex-1 overflow-y-auto scrollbar-hide flex flex-col">
+              {/* BIDS Section (Top) */}
+              <div className="flex flex-col">
+                <div className="sticky top-0 bg-black/80 border-b border-green-900/30 p-2 text-[10px] uppercase font-bold text-emerald-500">
+                  BIDS (Buy Orders)
+                </div>
+                <div className="grid grid-cols-3 text-[10px] uppercase text-red-500/50 p-2 border-b border-red-900/10">
+                  <span>Price</span>
+                  <span className="text-right">Size</span>
+                  <span className="text-right">Total</span>
+                </div>
                 {ordersLoading ? (
                   <div className="text-center text-red-500/50 text-xs py-4">Loading orders...</div>
-                ) : processedOrderBook.asks.length === 0 ? (
-                  <div className="text-center text-red-500/50 text-xs py-4">No sell orders</div>
-                ) : processedOrderBook.asks.map((ask, i) => (
-                   <div key={`ask-${ask.id || i}`} onClick={() => handleClickAsk(ask)} className="grid grid-cols-3 text-xs hover:bg-red-900/20 cursor-pointer relative group transition-colors">
-                    <div className="absolute right-0 top-0 bottom-0 bg-red-900/10 z-0 transition-all duration-500" style={{ width: `${Math.random() * 60}%` }} />
-                    <div className="relative z-10 flex items-center gap-1 pl-1">
-                      <span className="text-red-400 font-mono group-hover:text-red-300">{ask.price.toFixed(4)}</span>
-                      {ask.private && <Lock className="w-3 h-3 text-red-500/70" />}
-                      {ask.expiry > 0 && <Clock className="w-3 h-3 text-red-500/50" />}
-                    </div>
-                    <span className="text-right text-red-200/50 relative z-10 group-hover:text-red-200">{ask.amount.toLocaleString()}</span>
-                    <span className="text-right text-red-200/30 relative z-10 pr-1">{ask.total.toFixed(2)}</span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="py-3 border-y border-red-900/20 flex flex-col justify-center items-center my-2 bg-red-950/5">
-                <div className="text-xl font-bold text-red-500 flex items-center gap-2">
-                   0.0040 GAS <ChevronUp className="w-4 h-4 text-green-500" />
-                </div>
-                <span className="text-xs font-normal text-red-400/50">≈ $0.0168</span>
-              </div>
-
-              {/* Bids (Buys) */}
-              <div>
-                {processedOrderBook.bids.length === 0 ? (
+                ) : processedOrderBook.bids.length === 0 ? (
                   <div className="text-center text-red-500/50 text-xs py-4">No buy orders</div>
                 ) : processedOrderBook.bids.map((bid, i) => (
-                  <div key={`bid-${bid.id || i}`} onClick={() => handleClickBid(bid)} className="grid grid-cols-3 text-xs hover:bg-green-900/10 cursor-pointer relative group transition-colors">
+                  <div key={`bid-${bid.id || i}`} onClick={() => handleClickBid(bid)} className="grid grid-cols-3 text-xs hover:bg-green-900/10 cursor-pointer relative group transition-colors p-1">
                     <div className="absolute right-0 top-0 bottom-0 bg-green-900/5 z-0 transition-all duration-500" style={{ width: `${Math.random() * 60}%` }} />
                     <div className="relative z-10 flex items-center gap-1 pl-1">
                       <span className="text-emerald-500 font-mono group-hover:text-emerald-400">{bid.price.toFixed(4)}</span>
@@ -765,6 +742,42 @@ export default function Dex() {
                     </div>
                     <span className="text-right text-red-200/50 relative z-10 group-hover:text-red-200">{bid.amount.toLocaleString()}</span>
                     <span className="text-right text-red-200/30 relative z-10 pr-1">{bid.total.toFixed(2)}</span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Spread (Middle) */}
+              <div className="py-3 border-y border-red-900/20 flex flex-col justify-center items-center my-2 bg-red-950/5">
+                <div className="text-lg font-bold text-red-500 flex items-center gap-2">
+                   {CURRENT_PRICE.toFixed(4)} GAS <ChevronUp className="w-4 h-4 text-green-500" />
+                </div>
+                <span className="text-xs font-normal text-red-400/50">≈ ${(CURRENT_PRICE * 0.0042).toFixed(4)}</span>
+              </div>
+
+              {/* ASKS Section (Bottom) */}
+              <div className="flex flex-col">
+                <div className="sticky top-0 bg-black/80 border-b border-red-900/30 p-2 text-[10px] uppercase font-bold text-red-500">
+                  ASKS (Sell Orders)
+                </div>
+                <div className="grid grid-cols-3 text-[10px] uppercase text-red-500/50 p-2 border-b border-red-900/10">
+                  <span>Price</span>
+                  <span className="text-right">Size</span>
+                  <span className="text-right">Total</span>
+                </div>
+                {ordersLoading ? (
+                  <div className="text-center text-red-500/50 text-xs py-4">Loading orders...</div>
+                ) : processedOrderBook.asks.length === 0 ? (
+                  <div className="text-center text-red-500/50 text-xs py-4">No sell orders</div>
+                ) : [...processedOrderBook.asks].reverse().map((ask, i) => (
+                   <div key={`ask-${ask.id || i}`} onClick={() => handleClickAsk(ask)} className="grid grid-cols-3 text-xs hover:bg-red-900/20 cursor-pointer relative group transition-colors p-1">
+                    <div className="absolute right-0 top-0 bottom-0 bg-red-900/10 z-0 transition-all duration-500" style={{ width: `${Math.random() * 60}%` }} />
+                    <div className="relative z-10 flex items-center gap-1 pl-1">
+                      <span className="text-red-400 font-mono group-hover:text-red-300">{ask.price.toFixed(4)}</span>
+                      {ask.private && <Lock className="w-3 h-3 text-red-500/70" />}
+                      {ask.expiry > 0 && <Clock className="w-3 h-3 text-red-500/50" />}
+                    </div>
+                    <span className="text-right text-red-200/50 relative z-10 group-hover:text-red-200">{ask.amount.toLocaleString()}</span>
+                    <span className="text-right text-red-200/30 relative z-10 pr-1">{ask.total.toFixed(2)}</span>
                   </div>
                 ))}
               </div>
