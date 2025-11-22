@@ -1126,12 +1126,12 @@ export default function Dex() {
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-2">
                       <label className="text-xs text-red-400/70 uppercase font-bold">You Get</label>
-                      <Select value={selectedGetToken} onValueChange={setSelectedGetToken}>
+                      <Select value={selectedGetToken} onValueChange={handleGetTokenChange}>
                         <SelectTrigger className="bg-black/50 border-red-900/50 text-red-400 text-xs h-10">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent className="bg-black border-red-900 text-red-400">
-                          {availableTokens.map((token) => (
+                          {getAllowedTokensForOtherSide(selectedGiveToken, availableTokens).map((token) => (
                             <SelectItem key={token.address} value={token.address} className="text-red-400">
                               {token.symbol} - {token.name}
                             </SelectItem>
@@ -1341,33 +1341,15 @@ export default function Dex() {
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-2">
                       <label className="text-xs text-red-400/70 uppercase font-bold">You Get</label>
-                      <Select value={selectedGetToken} onValueChange={setSelectedGetToken}>
-                        <SelectTrigger className="bg-black/50 border-red-900/50 text-red-400 text-xs h-10">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent className="bg-black border-red-900 text-red-400">
-                          {availableTokens.map((token) => (
-                            <SelectItem key={token.address} value={token.address} className="text-red-400">
-                              {token.symbol} - {token.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <div className="bg-black/50 border border-red-900/50 text-red-400 text-xs h-10 rounded flex items-center px-3 font-mono">
+                        {getTokenSymbol(selectedGiveToken, availableTokens)} {/* In sell, you get the token you were giving in buy */}
+                      </div>
                     </div>
                     <div className="space-y-2">
                       <label className="text-xs text-red-400/70 uppercase font-bold">You Give</label>
-                      <Select value={selectedGiveToken} onValueChange={setSelectedGiveToken}>
-                        <SelectTrigger className="bg-black/50 border-red-900/50 text-red-400 text-xs h-10">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent className="bg-black border-red-900 text-red-400">
-                          {availableTokens.map((token) => (
-                            <SelectItem key={token.address} value={token.address} className="text-red-400">
-                              {token.symbol} - {token.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <div className="bg-black/50 border border-red-900/50 text-red-400 text-xs h-10 rounded flex items-center px-3 font-mono">
+                        {getTokenSymbol(selectedGetToken, availableTokens)} {/* In sell, you give the token you were getting in buy */}
+                      </div>
                     </div>
                   </div>
 
