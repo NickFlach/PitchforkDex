@@ -10,7 +10,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { toast } from "@/hooks/use-toast";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts';
+import { createChart } from 'lightweight-charts';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import TokenManager from "./TokenManager";
@@ -75,10 +75,7 @@ const RECENT_TRADES = [
   { price: 0.0041, amount: 150, time: "12:44:20", type: "buy" },
 ];
 
-const CHART_DATA = Array.from({ length: 50 }, (_, i) => ({
-  time: i,
-  value: 0.0035 + Math.random() * 0.001 + (i * 0.00005) // Upward volatile trend
-}));
+// TradingView chart will be populated with real trade data
 
 const NEWS_TICKER = [
   "NEO X MAINNET STABLE",
@@ -122,6 +119,10 @@ export default function Dex() {
   const { fillOrder: contractFillOrder, loading: fillOrderLoading } = useFillOrder();
   const { depositToken, loading: depositLoading } = useDepositToken();
   const { withdrawToken, loading: withdrawLoading } = useWithdrawToken();
+  
+  // TradingView chart ref
+  const chartContainerRef = React.useRef<HTMLDivElement>(null);
+  const [chartInstance, setChartInstance] = React.useState<any>(null);
   
   const [porkAmount, setPorkAmount] = useState("");
   const [gasAmount, setGasAmount] = useState("");
@@ -664,6 +665,78 @@ export default function Dex() {
     }
   };
 
+  // Initialize TradingView chart and update with trade history
+  useEffect(() => {
+    if (!chartContainerRef.current) return;
+    
+    // Only create chart if it doesn't exist yet
+    if (!chartInstance) {
+      const chart = createChart(chartContainerRef.current, {
+        layout: {
+          background: { color: '#000000' },
+          textColor: '#ef4444',
+        },
+        width: chartContainerRef.current.clientWidth,
+        height: chartContainerRef.current.clientHeight,
+        timeScale: { timeVisible: true, secondsVisible: true },
+      });
+      
+      const lineSeries = chart.addLineSeries({
+        color: '#ef4444',
+        lineWidth: 2,
+      });
+      
+      // Convert trade history to chart data (group by time windows and calculate OHLC)
+      const chartData: any[] = [];
+      if (tradeHistoryData && tradeHistoryData.length > 0) {
+        // For line chart, we just use prices sorted by timestamp
+        const sortedTrades = [...tradeHistoryData].reverse(); // Reverse to get chronological order
+        sortedTrades.forEach((trade: any, index: number) => {
+          chartData.push({
+            time: Math.floor(Date.now() / 1000) - (sortedTrades.length - index) * 60, // Space out by 1 minute each
+            value: trade.price || 0,
+          });
+        });
+      }
+      
+      if (chartData.length > 0) {
+        lineSeries.setData(chartData);
+      }
+      
+      chart.timeScale().fitContent();
+      setChartInstance(chart);
+      
+      // Handle window resize
+      const handleResize = () => {
+        if (chartContainerRef.current) {
+          chart.applyOptions({
+            width: chartContainerRef.current.clientWidth,
+            height: chartContainerRef.current.clientHeight,
+          });
+        }
+      };
+      
+      window.addEventListener('resize', handleResize);
+      return () => window.removeEventListener('resize', handleResize);
+    } else if (tradeHistoryData.length > 0) {
+      // Update existing chart with new trade data
+      const lineSeries = chartInstance.series()[0];
+      const chartData: any[] = [];
+      const sortedTrades = [...tradeHistoryData].reverse();
+      sortedTrades.forEach((trade: any, index: number) => {
+        chartData.push({
+          time: Math.floor(Date.now() / 1000) - (sortedTrades.length - index) * 60,
+          value: trade.price || 0,
+        });
+      });
+      
+      if (chartData.length > 0) {
+        lineSeries.setData(chartData);
+        chartInstance.timeScale().fitContent();
+      }
+    }
+  }, [tradeHistoryData, chartInstance]);
+
   const handleDepositPfork = async () => {
     if (!depositPforkAmount || parseFloat(depositPforkAmount) <= 0) {
       toast({
@@ -902,37 +975,15 @@ export default function Dex() {
                 </div>
              </div>
 
-             {/* Actual Recharts Graph */}
-             <div className="flex-1 w-full h-full p-2">
-               <ResponsiveContainer width="100%" height="100%">
-                 <AreaChart data={chartData.length > 0 ? chartData : CHART_DATA}>
-                   <defs>
-                     <linearGradient id="colorVal" x1="0" y1="0" x2="0" y2="1">
-                       <stop offset="5%" stopColor="#ef4444" stopOpacity={0.3}/>
-                       <stop offset="95%" stopColor="#ef4444" stopOpacity={0}/>
-                     </linearGradient>
-                   </defs>
-                   <XAxis dataKey="time" hide />
-                   <YAxis domain={['auto', 'auto']} hide />
-                   <Tooltip 
-                      contentStyle={{ backgroundColor: '#000', borderColor: '#450a0a', color: '#fca5a5' }}
-                      itemStyle={{ color: '#ef4444' }}
-                      labelStyle={{ display: 'none' }}
-                      formatter={(value: number) => [value.toFixed(5), 'Price']}
-                   />
-                   <ReferenceLine y={0.0040} stroke="#22c55e" strokeDasharray="3 3" opacity={0.5} />
-                   <Area 
-                      type="monotone" 
-                      dataKey="value" 
-                      stroke="#ef4444" 
-                      strokeWidth={2}
-                      fillOpacity={1} 
-                      fill="url(#colorVal)" 
-                      animationDuration={2000}
-                   />
-                 </AreaChart>
-               </ResponsiveContainer>
-             </div>
+             {/* TradingView Chart */}
+             <div ref={chartContainerRef} className="flex-1 w-full h-full" style={{ minHeight: '400px' }} />
+             
+             {/* Fallback message when no trades */}
+             {tradeHistoryData.length === 0 && (
+               <div className="absolute inset-0 flex items-center justify-center bg-black/30 rounded text-red-500/60 text-sm">
+                 No trade history yet - chart will populate with real trades
+               </div>
+             )}
           </Card>
 
           {/* Recent Trades */}
