@@ -310,13 +310,24 @@ export default function Dex() {
     console.log(`Auto-fill complete. Remaining: ${remainingAmount.toFixed(4)}`);
   };
 
-  // Auto-connect only once on mount if not already connecting
+  // Auto-connect on mount if user has previously connected
   useEffect(() => {
-    if (!isConnected && !isConnecting && !address) {
-      const timer = setTimeout(() => handleConnect(), 1500);
-      return () => clearTimeout(timer);
-    }
-  }, [isConnected, isConnecting, address]);
+    const attemptAutoConnect = async () => {
+      if (!isConnected && !isConnecting && !address) {
+        // Give a very small delay to let everything initialize
+        await new Promise(r => setTimeout(r, 500));
+        
+        // Only auto-connect silently - don't show errors
+        try {
+          await connect();
+        } catch {
+          // Silently fail - user can click connect button if needed
+        }
+      }
+    };
+    
+    attemptAutoConnect();
+  }, []);
 
   // Ticker animation
   useEffect(() => {
@@ -336,9 +347,19 @@ export default function Dex() {
         className: "bg-black border-red-900 text-red-500 font-mono"
       });
     } catch (error: any) {
+      let errorMsg = "Failed to connect wallet";
+      
+      if (error.message?.includes('MetaMask')) {
+        errorMsg = "MetaMask not found. Please install MetaMask extension.";
+      } else if (error.message?.includes('No accounts')) {
+        errorMsg = "No accounts found. Please create an account in your wallet.";
+      } else if (error.code === 4001) {
+        errorMsg = "Connection rejected. Please approve the connection in your wallet.";
+      }
+      
       toast({
         title: "Connection Failed",
-        description: error.message || "Failed to connect wallet",
+        description: errorMsg,
         variant: "destructive",
         className: "bg-black border-red-900 text-red-500 font-mono"
       });
@@ -843,21 +864,25 @@ export default function Dex() {
             <Button 
               onClick={() => isConnected ? setShowDisconnect(!showDisconnect) : handleConnect()}
               variant="outline" 
-              className={`border-red-600 text-red-500 hover:bg-red-900/20 hover:text-red-400 min-w-max sm:min-w-[160px] px-3 sm:px-6 text-sm sm:text-base font-heading tracking-wider transition-all duration-300 ${isConnected ? "bg-red-900/10 border-green-900/50 text-green-500 shadow-[0_0_10px_rgba(34,197,94,0.1)]" : "shadow-[0_0_10px_rgba(220,38,38,0.2)]"}`}
+              className={`border-red-600 text-red-500 hover:bg-red-900/20 hover:text-red-400 min-w-max sm:min-w-[160px] px-3 sm:px-6 py-2 sm:py-2.5 text-sm sm:text-base font-heading tracking-wider transition-all duration-300 ${isConnected ? "bg-red-900/10 border-green-900/50 text-green-500 shadow-[0_0_10px_rgba(34,197,94,0.1)]" : "bg-red-900/5 shadow-[0_0_10px_rgba(220,38,38,0.2)] hover:shadow-[0_0_20px_rgba(220,38,38,0.4)]"}`}
+              data-testid="button-wallet-connect"
             >
               {isConnecting ? (
-                <span className="animate-pulse text-xs sm:text-sm">CONNECTING...</span>
+                <span className="animate-pulse text-xs sm:text-sm flex items-center gap-1">
+                  <div className="w-1.5 h-1.5 bg-yellow-400 rounded-full animate-pulse" />
+                  CONNECTING...
+                </span>
               ) : isConnected && address ? (
                 <div className="flex items-center gap-1 sm:gap-2">
                   <div className="w-2 h-2 bg-green-500 rounded-full shadow-[0_0_10px_#22c55e]" />
-                  <span className="hidden sm:inline">{address.slice(0, 6)}...{address.slice(-4)}</span>
-                  <span className="sm:hidden text-xs">{address.slice(0, 4)}...</span>
+                  <span className="hidden sm:inline font-mono">{address.slice(0, 6)}...{address.slice(-4)}</span>
+                  <span className="sm:hidden text-xs font-mono">{address.slice(0, 4)}...</span>
                 </div>
               ) : (
-                <div className="flex items-center gap-1 sm:gap-2">
-                  <Wallet className="w-3 sm:w-4 h-3 sm:h-4" />
-                  <span className="hidden sm:inline">CONNECT</span>
-                  <span className="sm:hidden text-xs">CN</span>
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  <Wallet className="w-4 sm:w-5 h-4 sm:h-5 flex-shrink-0" />
+                  <span className="hidden sm:inline font-bold">CONNECT</span>
+                  <span className="sm:hidden text-xs font-bold">CONNECT</span>
                 </div>
               )}
             </Button>

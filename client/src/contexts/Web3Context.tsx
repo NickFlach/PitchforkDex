@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { BrowserProvider, Contract } from 'ethers';
-import { connectWallet, getConnectedAddress } from '@/lib/web3';
+import { connectWallet, getConnectedAddress, checkPreviousConnection } from '@/lib/web3';
 import { DEX_CONTRACT_ADDRESS, PFORK_TOKEN_ADDRESS, DEFAULT_RPC } from '@/config';
 import { DEX_ABI, ERC20_ABI } from '@/lib/contracts';
 
@@ -91,10 +91,29 @@ export function Web3Provider({ children }: { children: ReactNode }) {
       }
     } catch (error) {
       console.error('Connection error:', error);
+      throw error;
     } finally {
       setIsConnecting(false);
     }
   };
+
+  // Check for previous connection on mount
+  useEffect(() => {
+    const checkConnection = async () => {
+      try {
+        const previousAddr = await checkPreviousConnection();
+        if (previousAddr) {
+          console.log('Found previous connection, attempting auto-connect...');
+          await connect(selectedRpc);
+        }
+      } catch (error) {
+        // Silently fail if no previous connection
+        console.log('No previous connection found');
+      }
+    };
+
+    checkConnection();
+  }, []);
 
   return (
     <Web3Context.Provider

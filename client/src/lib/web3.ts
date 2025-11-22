@@ -14,7 +14,11 @@ export async function connectWallet(selectedRpc: string = NEO_X_RPC): Promise<Br
 
   try {
     // Request account access
-    await window.ethereum.request({ method: 'eth_requestAccounts' });
+    const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+    
+    if (!accounts || accounts.length === 0) {
+      throw new Error('No accounts found in wallet');
+    }
     
     const browserProvider = new BrowserProvider(window.ethereum);
     
@@ -52,6 +56,20 @@ export async function connectWallet(selectedRpc: string = NEO_X_RPC): Promise<Br
     return browserProvider;
   } catch (error) {
     console.error('Failed to connect wallet:', error);
+    throw error;
+  }
+}
+
+export async function checkPreviousConnection(): Promise<string | null> {
+  if (typeof window.ethereum === 'undefined') {
+    return null;
+  }
+
+  try {
+    // This doesn't prompt the user - it just checks if they already approved the app
+    const accounts = await window.ethereum.request({ method: 'eth_accounts' });
+    return accounts && accounts.length > 0 ? accounts[0] : null;
+  } catch {
     return null;
   }
 }
