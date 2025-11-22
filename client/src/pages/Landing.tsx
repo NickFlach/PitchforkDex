@@ -47,10 +47,10 @@ export default function Landing() {
           transition={{ duration: 1.5, ease: "easeOut" }}
           className="space-y-4"
         >
-          <h1 className="text-6xl md:text-9xl font-heading tracking-tighter text-red-600 drop-shadow-[0_0_15px_rgba(220,38,38,0.8)] uppercase">
+          <h1 className="text-4xl sm:text-6xl lg:text-9xl font-heading tracking-tighter text-red-600 drop-shadow-[0_0_15px_rgba(220,38,38,0.8)] uppercase">
             Pitchforks
           </h1>
-          <p className="text-xl md:text-2xl font-mono text-red-200/80 tracking-widest uppercase max-w-3xl mx-auto">
+          <p className="text-sm sm:text-xl md:text-2xl font-mono text-red-200/80 tracking-widest uppercase max-w-3xl mx-auto px-4">
             A tool for humanity
           </p>
         </motion.div>
@@ -62,7 +62,7 @@ export default function Landing() {
         >
           <button
             onClick={() => setLocation("/dex")}
-            className="group relative px-12 py-6 bg-transparent border-2 border-red-600 text-red-500 font-heading text-2xl uppercase tracking-widest overflow-hidden transition-all duration-300 hover:text-black hover:bg-red-600 hover:shadow-[0_0_40px_rgba(220,38,38,0.6)]"
+            className="group relative px-8 py-4 sm:px-12 sm:py-6 bg-transparent border-2 border-red-600 text-red-500 font-heading text-lg sm:text-2xl uppercase tracking-widest overflow-hidden transition-all duration-300 hover:text-black hover:bg-red-600 hover:shadow-[0_0_40px_rgba(220,38,38,0.6)]"
           >
             <span className="relative z-10">Engage</span>
             <div className="absolute inset-0 bg-red-600/10 group-hover:bg-red-600 transition-all duration-300" />

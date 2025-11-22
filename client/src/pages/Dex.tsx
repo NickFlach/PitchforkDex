@@ -779,11 +779,11 @@ export default function Dex() {
       <div className="absolute inset-0 pointer-events-none scanlines opacity-30 z-50" />
       
       {/* Header */}
-      <header className="flex justify-between items-center p-4 md:p-6 border-b border-red-900/30 relative z-40 bg-black/80 backdrop-blur">
+      <header className="flex justify-between items-center p-3 sm:p-4 md:p-6 border-b border-red-900/30 relative z-40 bg-black/80 backdrop-blur overflow-x-auto">
         {/* Left: Logo */}
-        <div className="flex items-center space-x-4 group cursor-pointer">
+        <div className="flex items-center space-x-2 sm:space-x-4 group cursor-pointer flex-shrink-0">
           <div className="relative">
-            <h1 className="text-3xl font-heading text-red-600 tracking-tighter group-hover:text-red-500 transition-colors glitch-hover">
+            <h1 className="text-xl sm:text-3xl font-heading text-red-600 tracking-tighter group-hover:text-red-500 transition-colors glitch-hover whitespace-nowrap">
               PFORK<span className="text-white">DEX</span>
             </h1>
             <div className="absolute -bottom-1 left-0 w-full h-0.5 bg-red-600 scale-x-0 group-hover:scale-x-100 transition-transform duration-500" />
@@ -822,7 +822,7 @@ export default function Dex() {
         </div>
         
         {/* Right: Settings & Wallet */}
-        <div className="flex items-center space-x-4">
+        <div className="flex items-center space-x-2 sm:space-x-4 flex-shrink-0">
           <Sheet>
             <SheetTrigger asChild>
               <Button variant="ghost" className="text-red-400 hover:text-red-200 hover:bg-red-900/20 hidden md:flex gap-2">
@@ -843,19 +843,21 @@ export default function Dex() {
             <Button 
               onClick={() => isConnected ? setShowDisconnect(!showDisconnect) : handleConnect()}
               variant="outline" 
-              className={`border-red-600 text-red-500 hover:bg-red-900/20 hover:text-red-400 min-w-[160px] font-heading tracking-wider transition-all duration-300 ${isConnected ? "bg-red-900/10 border-green-900/50 text-green-500 shadow-[0_0_10px_rgba(34,197,94,0.1)]" : "shadow-[0_0_10px_rgba(220,38,38,0.2)]"}`}
+              className={`border-red-600 text-red-500 hover:bg-red-900/20 hover:text-red-400 min-w-max sm:min-w-[160px] px-3 sm:px-6 text-sm sm:text-base font-heading tracking-wider transition-all duration-300 ${isConnected ? "bg-red-900/10 border-green-900/50 text-green-500 shadow-[0_0_10px_rgba(34,197,94,0.1)]" : "shadow-[0_0_10px_rgba(220,38,38,0.2)]"}`}
             >
               {isConnecting ? (
-                <span className="animate-pulse">CONNECTING...</span>
+                <span className="animate-pulse text-xs sm:text-sm">CONNECTING...</span>
               ) : isConnected && address ? (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1 sm:gap-2">
                   <div className="w-2 h-2 bg-green-500 rounded-full shadow-[0_0_10px_#22c55e]" />
-                  {address.slice(0, 6)}...{address.slice(-4)}
+                  <span className="hidden sm:inline">{address.slice(0, 6)}...{address.slice(-4)}</span>
+                  <span className="sm:hidden text-xs">{address.slice(0, 4)}...</span>
                 </div>
               ) : (
-                <div className="flex items-center gap-2">
-                  <Wallet className="w-4 h-4" />
-                  CONNECT
+                <div className="flex items-center gap-1 sm:gap-2">
+                  <Wallet className="w-3 sm:w-4 h-3 sm:h-4" />
+                  <span className="hidden sm:inline">CONNECT</span>
+                  <span className="sm:hidden text-xs">CN</span>
                 </div>
               )}
             </Button>
@@ -880,7 +882,7 @@ export default function Dex() {
       <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 p-4 md:p-6 relative z-10">
         
         {/* Left Column: Order Book */}
-        <div className="lg:col-span-3 space-y-1 flex flex-col h-full">
+        <div className="lg:col-span-3 space-y-1 flex flex-col h-full min-h-[300px] lg:min-h-full">
           <Card className="bg-black/60 border-red-900/30 flex-1 backdrop-blur-sm flex flex-col overflow-hidden">
             <div className="p-3 border-b border-red-900/20 bg-red-950/10 flex justify-between items-center">
                <h3 className="text-red-500 font-bold flex items-center gap-2 text-sm uppercase tracking-wider">
@@ -960,7 +962,7 @@ export default function Dex() {
         {/* Center Column: Chart & Recent Trades */}
         <div className="lg:col-span-6 flex flex-col gap-6">
           {/* Chart */}
-          <Card className="bg-black/60 border-red-900/30 flex-1 min-h-[450px] relative overflow-hidden flex flex-col backdrop-blur-sm">
+          <Card className="bg-black/60 border-red-900/30 flex-1 min-h-[250px] sm:min-h-[350px] lg:min-h-[450px] relative overflow-hidden flex flex-col backdrop-blur-sm">
              {/* Chart Header */}
              <div className="p-4 border-b border-red-900/20 flex justify-between items-center bg-red-950/10">
                 <div className="flex items-center gap-3">
@@ -980,7 +982,7 @@ export default function Dex() {
              </div>
 
              {/* TradingView Chart */}
-             <div ref={chartContainerRef} className="flex-1 w-full h-full" style={{ minHeight: '400px' }} />
+             <div ref={chartContainerRef} className="flex-1 w-full h-full" style={{ minHeight: 'clamp(200px, 40vh, 400px)' }} />
              
              {/* Fallback message when no trades */}
              {tradeHistoryData.length === 0 && (
@@ -1095,15 +1097,15 @@ export default function Dex() {
               setTabsValue(val);
               if (val === 'buy' || val === 'sell') setActiveOrderTab(val);
             }} className="w-full flex-1 flex flex-col">
-              <TabsList className="grid w-full grid-cols-4 bg-red-950/30 p-1 h-14 rounded-none border-b border-red-900/30">
-                <TabsTrigger value="deposit" className="h-full data-[state=active]:bg-yellow-900/20 data-[state=active]:text-yellow-400 data-[state=active]:border-b-2 data-[state=active]:border-yellow-500 text-red-500/50 font-heading tracking-widest rounded-none transition-all text-xs">DEPOSIT</TabsTrigger>
-                <TabsTrigger value="withdraw" className="h-full data-[state=active]:bg-orange-900/20 data-[state=active]:text-orange-400 data-[state=active]:border-b-2 data-[state=active]:border-orange-500 text-red-500/50 font-heading tracking-widest rounded-none transition-all text-xs">WITHDRAW</TabsTrigger>
-                <TabsTrigger value="buy" className="h-full data-[state=active]:bg-emerald-900/20 data-[state=active]:text-emerald-400 data-[state=active]:border-b-2 data-[state=active]:border-emerald-500 text-red-500/50 font-heading tracking-widest rounded-none transition-all text-xs">BUY</TabsTrigger>
-                <TabsTrigger value="sell" className="h-full data-[state=active]:bg-red-900/20 data-[state=active]:text-red-100 data-[state=active]:border-b-2 data-[state=active]:border-red-500 text-red-500/50 font-heading tracking-widest rounded-none transition-all text-xs">SELL</TabsTrigger>
+              <TabsList className="grid w-full grid-cols-4 bg-red-950/30 p-1 h-12 sm:h-14 rounded-none border-b border-red-900/30">
+                <TabsTrigger value="deposit" className="h-full data-[state=active]:bg-yellow-900/20 data-[state=active]:text-yellow-400 data-[state=active]:border-b-2 data-[state=active]:border-yellow-500 text-red-500/50 font-heading tracking-widest sm:tracking-normal rounded-none transition-all text-[0.6rem] sm:text-xs px-1 sm:px-3">DEP</TabsTrigger>
+                <TabsTrigger value="withdraw" className="h-full data-[state=active]:bg-orange-900/20 data-[state=active]:text-orange-400 data-[state=active]:border-b-2 data-[state=active]:border-orange-500 text-red-500/50 font-heading tracking-widest sm:tracking-normal rounded-none transition-all text-[0.6rem] sm:text-xs px-1 sm:px-3">WITH</TabsTrigger>
+                <TabsTrigger value="buy" className="h-full data-[state=active]:bg-emerald-900/20 data-[state=active]:text-emerald-400 data-[state=active]:border-b-2 data-[state=active]:border-emerald-500 text-red-500/50 font-heading tracking-widest sm:tracking-normal rounded-none transition-all text-[0.6rem] sm:text-xs px-1 sm:px-3">BUY</TabsTrigger>
+                <TabsTrigger value="sell" className="h-full data-[state=active]:bg-red-900/20 data-[state=active]:text-red-100 data-[state=active]:border-b-2 data-[state=active]:border-red-500 text-red-500/50 font-heading tracking-widest sm:tracking-normal rounded-none transition-all text-[0.6rem] sm:text-xs px-1 sm:px-3">SELL</TabsTrigger>
               </TabsList>
 
               {/* Deposit Tab */}
-              <TabsContent value="deposit" className="p-6 space-y-6 flex-1 overflow-y-auto">
+              <TabsContent value="deposit" className="p-4 sm:p-6 space-y-4 sm:space-y-6 flex-1 overflow-y-auto">
                 <div className="space-y-4">
                   <div className="bg-yellow-900/10 border border-yellow-900/30 rounded p-3 text-xs text-yellow-300">
                     Deposit GAS or PFORK tokens to start trading on the DEX
@@ -1169,7 +1171,7 @@ export default function Dex() {
               </TabsContent>
 
               {/* Withdraw Tab */}
-              <TabsContent value="withdraw" className="p-6 space-y-6 flex-1 overflow-y-auto">
+              <TabsContent value="withdraw" className="p-4 sm:p-6 space-y-4 sm:space-y-6 flex-1 overflow-y-auto">
                 <div className="space-y-4">
                   <div className="bg-orange-900/10 border border-orange-900/30 rounded p-3 text-xs text-orange-300">
                     Withdraw your deposited GAS or PFORK tokens from the DEX
@@ -1237,7 +1239,7 @@ export default function Dex() {
               </TabsContent>
               
               {/* Buy/Sell Tab Contents */}
-              <TabsContent value="buy" className="p-6 space-y-6 flex-1">
+              <TabsContent value="buy" className="p-4 sm:p-6 space-y-4 sm:space-y-6 flex-1 overflow-y-auto">
                 <div className="space-y-4">
                   <div className="space-y-2">
                     <label className="text-xs text-red-400/70 uppercase font-bold">Trading Pair</label>
