@@ -56,6 +56,40 @@ export function useDexBalances() {
   return { pforkBalance, gasBalance, loading, refetch: fetchBalances };
 }
 
+export function useTokenBalance(tokenAddress: string) {
+  const { provider, address, isConnected } = useWeb3();
+  const [balance, setBalance] = useState('0');
+  const [loading, setLoading] = useState(false);
+
+  const fetchBalance = useCallback(async () => {
+    if (!provider || !address || !tokenAddress) return;
+    
+    setLoading(true);
+    try {
+      const { DEX_CONTRACT_ADDRESS } = await import('@/config');
+      const { DEX_ABI } = await import('@/lib/contracts');
+      const { Contract } = await import('ethers');
+      
+      const contract = new Contract(DEX_CONTRACT_ADDRESS, DEX_ABI, provider);
+      const bal = await contract.tokens(tokenAddress, address);
+      setBalance(formatUnits(bal, 18));
+    } catch (error: any) {
+      console.error('Failed to fetch balance for token:', tokenAddress, error);
+      setBalance('0');
+    } finally {
+      setLoading(false);
+    }
+  }, [provider, address, tokenAddress]);
+
+  useEffect(() => {
+    if (isConnected && tokenAddress) {
+      fetchBalance();
+    }
+  }, [isConnected, fetchBalance, tokenAddress]);
+
+  return { balance, loading, refetch: fetchBalance };
+}
+
 export function useMakeOrder() {
   const { dexContract } = useWeb3();
   const [loading, setLoading] = useState(false);

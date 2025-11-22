@@ -17,7 +17,7 @@ import TokenManager from "./TokenManager";
 import { DEX_CONTRACT_ADDRESS, EXPLORER_URL, RPC_ENDPOINTS } from "@/config";
 import { NATIVE_GAS, PFORK_TOKEN_ADDRESS } from "@/lib/contracts";
 import { useWeb3 } from "@/contexts/Web3Context";
-import { useDexBalances, useOrderBook, useMakeOrder, useFillOrder, useDepositToken, useWithdrawToken, useTradeHistory, usePriceHistory } from "@/hooks/useDexContract";
+import { useDexBalances, useOrderBook, useMakeOrder, useFillOrder, useDepositToken, useWithdrawToken, useTradeHistory, usePriceHistory, useTokenBalance } from "@/hooks/useDexContract";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 // Mock Data
@@ -141,6 +141,10 @@ export default function Dex() {
     };
     loadTokens();
   }, []);
+
+  // Fetch balances for selected tokens
+  const { balance: selectedGiveTokenBalance, refetch: refetchGiveTokenBalance } = useTokenBalance(selectedGiveToken);
+  const { balance: selectedGetTokenBalance, refetch: refetchGetTokenBalance } = useTokenBalance(selectedGetToken);
   
   // Advanced Order Settings
   const [orderExpiry, setOrderExpiry] = useState("");
@@ -1108,7 +1112,7 @@ export default function Dex() {
                         onChange={(e) => setCustomPrice(e.target.value)}
                         data-testid="input-price"
                       />
-                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-red-500 text-xs font-bold">GAS</span>
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-red-500 text-xs font-bold">{getTokenSymbol(selectedGiveToken, availableTokens)}</span>
                     </div>
                   </div>
 
@@ -1145,7 +1149,7 @@ export default function Dex() {
                   <div className="space-y-2 group">
                     <div className="flex justify-between text-[10px] text-red-400/70 uppercase font-bold">
                       <span>Pay with</span>
-                      <span>Bal: {parseFloat(gasBalance).toFixed(2)} GAS</span>
+                      <span>Bal: {parseFloat(selectedGiveTokenBalance).toFixed(2)} {getTokenSymbol(selectedGiveToken, availableTokens)}</span>
                     </div>
                     <div className="relative">
                       <Input 
@@ -1158,14 +1162,9 @@ export default function Dex() {
                       />
                       <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
                          <div className="w-px h-4 bg-red-900/50"></div>
-                         <span className="text-red-500 text-sm font-bold">GAS</span>
+                         <span className="text-red-500 text-sm font-bold">{getTokenSymbol(selectedGiveToken, availableTokens)}</span>
                       </div>
                     </div>
-                    {gasAmount && (
-                      <div className="text-[10px] text-red-400/60 ml-1">
-                        ≈ ${(parseFloat(gasAmount) * 0.0042).toFixed(4)}
-                      </div>
-                    )}
                   </div>
 
                   <div className="flex justify-center relative py-2">
@@ -1181,7 +1180,7 @@ export default function Dex() {
                   <div className="space-y-2 group">
                     <div className="flex justify-between text-[10px] text-red-400/70 uppercase font-bold">
                       <span>Receive</span>
-                      <span>Bal: {parseFloat(pforkBalance).toFixed(2)} PFORK</span>
+                      <span>Bal: {parseFloat(selectedGetTokenBalance).toFixed(2)} {getTokenSymbol(selectedGetToken, availableTokens)}</span>
                     </div>
                     <div className="relative">
                       <Input 
@@ -1194,14 +1193,9 @@ export default function Dex() {
                       />
                       <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
                          <div className="w-px h-4 bg-red-900/50"></div>
-                         <span className="text-red-500 text-sm font-bold">PFORK</span>
+                         <span className="text-red-500 text-sm font-bold">{getTokenSymbol(selectedGetToken, availableTokens)}</span>
                       </div>
                     </div>
-                    {porkAmount && (
-                      <div className="text-[10px] text-red-400/60 ml-1">
-                        ≈ {(parseFloat(porkAmount) / 1000000).toFixed(6)}M PFORK
-                      </div>
-                    )}
                   </div>
 
                   {/* Advanced Order Options */}
@@ -1332,14 +1326,14 @@ export default function Dex() {
                         value={customPrice}
                         onChange={(e) => setCustomPrice(e.target.value)}
                       />
-                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-red-500 text-xs font-bold">GAS</span>
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-red-500 text-xs font-bold">{getTokenSymbol(selectedGiveToken, availableTokens)}</span>
                     </div>
                   </div>
 
                   <div className="space-y-2 group">
                     <div className="flex justify-between text-[10px] text-red-400/70 uppercase font-bold">
                       <span>Sell Amount</span>
-                      <span>Bal: {parseFloat(pforkBalance).toFixed(2)} PFORK</span>
+                      <span>Bal: {parseFloat(selectedGiveTokenBalance).toFixed(2)} {getTokenSymbol(selectedGiveToken, availableTokens)}</span>
                     </div>
                     <div className="relative">
                       <Input 
@@ -1351,14 +1345,9 @@ export default function Dex() {
                       />
                       <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
                          <div className="w-px h-4 bg-red-900/50"></div>
-                         <span className="text-red-500 text-sm font-bold">PFORK</span>
+                         <span className="text-red-500 text-sm font-bold">{getTokenSymbol(selectedGiveToken, availableTokens)}</span>
                       </div>
                     </div>
-                    {porkAmount && (
-                      <div className="text-[10px] text-red-400/60 ml-1">
-                        ≈ {(parseFloat(gasAmount) * 0.0042).toFixed(4)} USD
-                      </div>
-                    )}
                   </div>
 
                   <div className="flex justify-center relative py-2">
@@ -1366,7 +1355,7 @@ export default function Dex() {
                        <div className="w-full border-t border-red-900/20"></div>
                     </div>
                     <div className="relative bg-black p-2 rounded-full border border-red-900/30 text-red-500 text-[10px] text-red-500/60">
-                       ≈ {gasAmount ? parseFloat(gasAmount).toFixed(4) : "0.00"} GAS
+                       ≈ {gasAmount ? parseFloat(gasAmount).toFixed(4) : "0.00"} {getTokenSymbol(selectedGetToken, availableTokens)}
                     </div>
                   </div>
 
