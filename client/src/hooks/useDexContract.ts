@@ -442,9 +442,9 @@ export function useDepositHistory() {
       
       const contract = new Contract(DEX_CONTRACT_ADDRESS, DEX_ABI, provider);
       
-      // Fetch DepositToken and DepositGas events from the last 2000 blocks
+      // Fetch DepositToken and DepositGas events from contract deployment (or last 100k blocks)
       const currentBlock = await provider.getBlockNumber();
-      const fromBlock = Math.max(0, currentBlock - 2000);
+      const fromBlock = Math.max(0, currentBlock - 100000);
       
       // Get event signatures
       const depositTokenSig = id('DepositToken(address,address,uint256)');
@@ -558,9 +558,9 @@ export function useWithdrawalHistory() {
       
       const contract = new Contract(DEX_CONTRACT_ADDRESS, DEX_ABI, provider);
       
-      // Fetch WithdrawToken and WithdrawGas events from the last 2000 blocks
+      // Fetch WithdrawToken and WithdrawGas events from contract deployment (or last 100k blocks)
       const currentBlock = await provider.getBlockNumber();
-      const fromBlock = Math.max(0, currentBlock - 2000);
+      const fromBlock = Math.max(0, currentBlock - 100000);
       
       // Get event signatures
       const withdrawTokenSig = id('WithdrawToken(address,address,uint256)');
