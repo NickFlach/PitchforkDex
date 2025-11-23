@@ -1108,7 +1108,7 @@ export default function Dex() {
                       return (
                         <div key={order.id || i} className="grid grid-cols-5 text-xs hover:bg-red-900/10 p-1 border-b border-red-900/5 last:border-0 items-center group" title={`Order #${order.id} - ${order.type.toUpperCase()}`}>
                           <a 
-                            href={`${EXPLORER_URL}/contract/${DEX_CONTRACT_ADDRESS}`}
+                            href={`${EXPLORER_URL}/address/${DEX_CONTRACT_ADDRESS}`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-red-200/70 font-mono hover:text-red-300 cursor-pointer"
@@ -1556,7 +1556,7 @@ export default function Dex() {
                         </div>
                       </div>
                       <a 
-                        href={`${EXPLORER_URL}/contract/${DEX_CONTRACT_ADDRESS}`}
+                        href={`${EXPLORER_URL}/address/${DEX_CONTRACT_ADDRESS}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-[9px] text-red-500 hover:text-red-300 transition-colors inline-block mt-2"
