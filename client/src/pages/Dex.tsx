@@ -236,7 +236,13 @@ export default function Dex() {
   
   // Current market price from last filled order for selected pair
   const CURRENT_PRICE = useMemo(() => {
-    if (!orderBookData || orderBookData.length === 0) return 0;
+    if (!orderBookData || orderBookData.length === 0) {
+      console.log('No orderbook data for price calculation');
+      return 0;
+    }
+    
+    console.log(`Calculating price. Looking for pair: tokenGet=${selectedGetToken?.slice(0,6)}, tokenGive=${selectedGiveToken?.slice(0,6)}`);
+    console.log(`Total orders: ${orderBookData.length}`);
     
     // Find filled orders for the selected pair
     const filledOrders = orderBookData
@@ -247,18 +253,30 @@ export default function Dex() {
            order.tokenGive.toLowerCase() === selectedGiveToken.toLowerCase()) ||
           (order.tokenGet.toLowerCase() === selectedGiveToken.toLowerCase() && 
            order.tokenGive.toLowerCase() === selectedGetToken.toLowerCase());
+        if (isSelectedPair) {
+          console.log(`Found filled order #${order.id} for pair`);
+        }
         return isSelectedPair;
       })
       .sort((a: any, b: any) => Number(b.id) - Number(a.id)); // Sort by ID descending (most recent)
     
-    if (filledOrders.length === 0) return 0;
+    console.log(`Found ${filledOrders.length} filled orders for this pair`);
+    
+    if (filledOrders.length === 0) {
+      console.log('No filled orders found, returning 0');
+      return 0;
+    }
     
     // Calculate price from the most recent filled order
     const lastFilled = filledOrders[0];
     const isBuyOrder = lastFilled.tokenGet.toLowerCase() === selectedGetToken.toLowerCase();
+    const amountGive = parseFloat(formatUnits(lastFilled.amountGive, 18));
+    const amountGet = parseFloat(formatUnits(lastFilled.amountGet, 18));
     const price = isBuyOrder 
-      ? parseFloat(formatUnits(lastFilled.amountGive, 18)) / parseFloat(formatUnits(lastFilled.amountGet, 18))
-      : parseFloat(formatUnits(lastFilled.amountGet, 18)) / parseFloat(formatUnits(lastFilled.amountGive, 18));
+      ? amountGive / amountGet
+      : amountGet / amountGive;
+    
+    console.log(`Last filled order #${lastFilled.id}: price=${price}, amountGive=${amountGive}, amountGet=${amountGet}, isBuyOrder=${isBuyOrder}`);
     
     return isNaN(price) ? 0 : price;
   }, [orderBookData, selectedGetToken, selectedGiveToken]);
