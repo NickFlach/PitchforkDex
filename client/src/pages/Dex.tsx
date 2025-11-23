@@ -170,16 +170,12 @@ export default function Dex() {
   // Track which view in the right panel (market trades vs orders)
   const [rightPanelView, setRightPanelView] = useState<"trades" | "orders" | "deposits" | "withdrawals">("trades");
   
-  // Get user's open orders (filtered by address)
-  const userOpenOrders = useMemo(() => {
+  // Get all user's orders (both open and filled)
+  const userOrders = useMemo(() => {
     if (!orderBookData || !address) return [];
     const filtered = orderBookData.filter((order: any) => {
       const isUserOrder = order.trader?.toLowerCase() === address.toLowerCase();
-      const isOpen = !order.isFilled;
-      if (isUserOrder && !isOpen) {
-        console.log(`Filtered out order #${order.id} - isFilled:`, order.isFilled, 'type:', typeof order.isFilled);
-      }
-      return isUserOrder && isOpen;
+      return isUserOrder;
     }).map((order: any) => {
       // Use PFORK as fixed reference: if you're GETTING PFORK, it's a BUY order
       // If you're GIVING PFORK, it's a SELL order
@@ -209,10 +205,12 @@ export default function Dex() {
         price: isNaN(price) ? 0 : price,
         expiry: order.expiry ? Number(order.expiry) : 0,
         private: order.allowedTaker && order.allowedTaker.toLowerCase() !== '0x0000000000000000000000000000000000000000',
+        isFilled: order.isFilled,
+        amountFilled: parseFloat(formatUnits(order.amountFilled || 0, 18)),
       };
     });
     
-    console.log(`User open orders for ${address}:`, filtered.length, filtered);
+    console.log(`User orders for ${address}:`, filtered.length, 'Open:', filtered.filter(o => !o.isFilled).length, 'Filled:', filtered.filter(o => o.isFilled).length);
     return filtered;
   }, [orderBookData, address]);
 
@@ -940,15 +938,15 @@ export default function Dex() {
                 ) : processedOrderBook.bids.length === 0 ? (
                   <div className="text-center text-red-500/50 text-xs py-4">No buy orders</div>
                 ) : [...processedOrderBook.bids].reverse().map((bid, i) => (
-                  <div key={`bid-${bid.id || i}`} onClick={() => handleClickBid(bid)} className="grid grid-cols-3 text-xs hover:bg-green-900/10 cursor-pointer relative group transition-colors p-1">
+                  <div key={`bid-${bid.id || i}`} onClick={() => handleClickBid(bid)} className={`grid grid-cols-3 text-xs hover:bg-green-900/10 cursor-pointer relative group transition-colors p-1 ${bid.isFilled ? 'opacity-40' : ''}`} title={bid.isFilled ? `Order #${bid.id} - FILLED` : `Order #${bid.id}`}>
                     <div className="absolute right-0 top-0 bottom-0 bg-green-900/5 z-0 transition-all duration-500" style={{ width: `${Math.random() * 60}%` }} />
                     <div className="relative z-10 flex items-center gap-1 pl-1">
-                      <span className="text-emerald-500 font-mono group-hover:text-emerald-400">{bid.price.toFixed(4)}</span>
+                      <span className={`font-mono group-hover:text-emerald-400 ${bid.isFilled ? 'text-emerald-500/40 line-through' : 'text-emerald-500'}`}>{bid.price.toFixed(4)}</span>
                       {bid.private && <Lock className="w-3 h-3 text-emerald-500/70" />}
                       {bid.expiry > 0 && <Clock className="w-3 h-3 text-emerald-500/50" />}
                     </div>
-                    <span className="text-right text-red-200/50 relative z-10 group-hover:text-red-200">{bid.amount.toLocaleString()}</span>
-                    <span className="text-right text-red-200/30 relative z-10 pr-1">{bid.total.toFixed(2)}</span>
+                    <span className={`text-right relative z-10 group-hover:text-red-200 ${bid.isFilled ? 'text-red-200/30 line-through' : 'text-red-200/50'}`}>{bid.amount.toLocaleString()}</span>
+                    <span className={`text-right relative z-10 pr-1 ${bid.isFilled ? 'text-red-200/20 line-through' : 'text-red-200/30'}`}>{bid.total.toFixed(2)}</span>
                   </div>
                 ))}
               </div>
@@ -976,15 +974,15 @@ export default function Dex() {
                 ) : processedOrderBook.asks.length === 0 ? (
                   <div className="text-center text-red-500/50 text-xs py-4">No sell orders</div>
                 ) : [...processedOrderBook.asks].reverse().map((ask, i) => (
-                   <div key={`ask-${ask.id || i}`} onClick={() => handleClickAsk(ask)} className="grid grid-cols-3 text-xs hover:bg-red-900/20 cursor-pointer relative group transition-colors p-1">
+                   <div key={`ask-${ask.id || i}`} onClick={() => handleClickAsk(ask)} className={`grid grid-cols-3 text-xs hover:bg-red-900/20 cursor-pointer relative group transition-colors p-1 ${ask.isFilled ? 'opacity-40' : ''}`} title={ask.isFilled ? `Order #${ask.id} - FILLED` : `Order #${ask.id}`}>
                     <div className="absolute right-0 top-0 bottom-0 bg-red-900/10 z-0 transition-all duration-500" style={{ width: `${Math.random() * 60}%` }} />
                     <div className="relative z-10 flex items-center gap-1 pl-1">
-                      <span className="text-red-400 font-mono group-hover:text-red-300">{ask.price.toFixed(4)}</span>
+                      <span className={`font-mono group-hover:text-red-300 ${ask.isFilled ? 'text-red-400/40 line-through' : 'text-red-400'}`}>{ask.price.toFixed(4)}</span>
                       {ask.private && <Lock className="w-3 h-3 text-red-500/70" />}
                       {ask.expiry > 0 && <Clock className="w-3 h-3 text-red-500/50" />}
                     </div>
-                    <span className="text-right text-red-200/50 relative z-10 group-hover:text-red-200">{ask.amount.toLocaleString()}</span>
-                    <span className="text-right text-red-200/30 relative z-10 pr-1">{ask.total.toFixed(2)}</span>
+                    <span className={`text-right relative z-10 group-hover:text-red-200 ${ask.isFilled ? 'text-red-200/30 line-through' : 'text-red-200/50'}`}>{ask.amount.toLocaleString()}</span>
+                    <span className={`text-right relative z-10 pr-1 ${ask.isFilled ? 'text-red-200/20 line-through' : 'text-red-200/30'}`}>{ask.total.toFixed(2)}</span>
                   </div>
                 ))}
               </div>
@@ -1104,42 +1102,50 @@ export default function Dex() {
               </>
             ) : rightPanelView === 'orders' ? (
               <>
-                <div className="grid grid-cols-5 text-[10px] uppercase text-red-500/50 p-2 border-b border-red-900/10">
+                <div className="grid grid-cols-6 text-[10px] uppercase text-red-500/50 p-2 border-b border-red-900/10">
                   <span>#ID</span>
                   <span>Type</span>
                   <span className="text-right">Price</span>
                   <span className="text-right">Amount</span>
+                  <span className="text-center">Status</span>
                   <span className="text-right">Action</span>
                 </div>
                 
                 <div className="overflow-y-auto flex-1 p-2 space-y-0.5 scrollbar-hide">
                   {ordersLoading ? (
                     <div className="text-center text-red-500/50 text-xs py-4">Loading orders...</div>
-                  ) : userOpenOrders.length === 0 ? (
-                    <div className="text-center text-red-500/50 text-xs py-4">No open orders</div>
+                  ) : userOrders.length === 0 ? (
+                    <div className="text-center text-red-500/50 text-xs py-4">No orders</div>
                   ) : (
-                    userOpenOrders.map((order, i) => {
+                    userOrders.map((order, i) => {
                       const orderFromData = orderBookData?.find((o: any) => o.id === order.id);
                       return (
-                        <div key={order.id || i} className="grid grid-cols-5 text-xs hover:bg-red-900/10 p-1 border-b border-red-900/5 last:border-0 items-center group" title={`Order #${order.id} - ${order.type.toUpperCase()}`}>
+                        <div key={order.id || i} className={`grid grid-cols-6 text-xs hover:bg-red-900/10 p-1 border-b border-red-900/5 last:border-0 items-center group ${order.isFilled ? 'opacity-60' : ''}`} title={`Order #${order.id} - ${order.type.toUpperCase()} - ${order.isFilled ? 'FILLED' : 'OPEN'}`}>
                           <a 
                             href={`${EXPLORER_URL}/address/${DEX_CONTRACT_ADDRESS}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-red-200/70 font-mono hover:text-red-300 cursor-pointer"
+                            className={`font-mono hover:text-red-300 cursor-pointer ${order.isFilled ? 'text-red-200/40 line-through' : 'text-red-200/70'}`}
                             data-testid={`link-order-${order.id}`}
                           >
                             #{order.id}
                           </a>
-                          <span className={`uppercase text-[10px] font-bold ${order.type === 'buy' ? "text-emerald-500" : "text-red-400"}`}>{order.type}</span>
-                          <span className="text-right text-red-200/70 font-mono">{order.price.toFixed(4)}</span>
-                          <span className="text-right text-red-200/70 font-mono" title={`Amount: ${order.amount}`}>{order.amount.toFixed(order.amount < 1 ? 6 : 2)}</span>
+                          <span className={`uppercase text-[10px] font-bold ${order.type === 'buy' ? "text-emerald-500" : "text-red-400"} ${order.isFilled ? 'opacity-50' : ''}`}>{order.type}</span>
+                          <span className={`text-right font-mono ${order.isFilled ? 'text-red-200/40 line-through' : 'text-red-200/70'}`}>{order.price.toFixed(4)}</span>
+                          <span className={`text-right font-mono ${order.isFilled ? 'text-red-200/40 line-through' : 'text-red-200/70'}`} title={`Amount: ${order.amount}`}>{order.amount.toFixed(order.amount < 1 ? 6 : 2)}</span>
+                          <div className="text-center" data-testid={`text-status-${order.id}`}>
+                            {order.isFilled ? (
+                              <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-blue-900/30 text-blue-400 border border-blue-700/30">FILLED</span>
+                            ) : (
+                              <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-900/30 text-emerald-400 border border-emerald-700/30">OPEN</span>
+                            )}
+                          </div>
                           <button
                             onClick={() => handleCancelOrder(order.id)}
-                            disabled={cancelOrderLoading}
-                            className="text-right text-red-500 hover:text-red-300 disabled:opacity-50 transition-colors"
+                            disabled={cancelOrderLoading || order.isFilled}
+                            className="text-right text-red-500 hover:text-red-300 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                             data-testid={`button-cancel-order-${order.id}`}
-                            title="Cancel order"
+                            title={order.isFilled ? "Cannot cancel filled order" : "Cancel order"}
                           >
                             <Trash2 className="w-3 h-3" />
                           </button>
