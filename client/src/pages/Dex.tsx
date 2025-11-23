@@ -546,10 +546,25 @@ export default function Dex() {
       return;
     }
 
+    // Check balance before placing order
+    const payNum = parseFloat(payAmount);
+    const payingWithPfork = selectedGiveToken.toLowerCase() === PFORK_TOKEN_ADDRESS.toLowerCase();
+    const availableBalance = payingWithPfork ? parseFloat(pforkBalance) : parseFloat(gasBalance);
+    
+    if (payNum > availableBalance) {
+      const tokenName = payingWithPfork ? "PFORK" : "GAS";
+      toast({
+        title: "Insufficient Balance",
+        description: `You need ${payNum.toFixed(2)} ${tokenName} but only have ${availableBalance.toFixed(2)}`,
+        variant: "destructive",
+        className: "bg-black border-red-900 text-red-500 font-mono"
+      });
+      return;
+    }
+
     try {
       console.log(`Placing ${activeOrderTab} order: ${payAmount} ${getTokenSymbol(selectedGiveToken, availableTokens)} for ${receiveAmount} ${getTokenSymbol(selectedGetToken, availableTokens)}`);
       
-      const payNum = parseFloat(payAmount);
       const receiveNum = parseFloat(receiveAmount);
       
       if (orderType === "limit") {
@@ -1088,23 +1103,34 @@ export default function Dex() {
                   ) : userOpenOrders.length === 0 ? (
                     <div className="text-center text-red-500/50 text-xs py-4">No open orders</div>
                   ) : (
-                    userOpenOrders.map((order, i) => (
-                      <div key={order.id || i} className="grid grid-cols-5 text-xs hover:bg-red-900/10 p-1 border-b border-red-900/5 last:border-0 items-center">
-                        <span className="text-red-200/70 font-mono">#{order.id}</span>
-                        <span className={`uppercase text-[10px] font-bold ${order.type === 'buy' ? "text-emerald-500" : "text-red-400"}`}>{order.type}</span>
-                        <span className="text-right text-red-200/70 font-mono">{order.price.toFixed(4)}</span>
-                        <span className="text-right text-red-200/70 font-mono">{order.amount.toFixed(2)}</span>
-                        <button
-                          onClick={() => handleCancelOrder(order.id)}
-                          disabled={cancelOrderLoading}
-                          className="text-right text-red-500 hover:text-red-300 disabled:opacity-50 transition-colors"
-                          data-testid={`button-cancel-order-${order.id}`}
-                          title="Cancel order"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
-                      </div>
-                    ))
+                    userOpenOrders.map((order, i) => {
+                      const orderFromData = orderBookData?.find((o: any) => o.id === order.id);
+                      return (
+                        <div key={order.id || i} className="grid grid-cols-5 text-xs hover:bg-red-900/10 p-1 border-b border-red-900/5 last:border-0 items-center group" title={`Order #${order.id} - ${order.type.toUpperCase()}`}>
+                          <a 
+                            href={`${EXPLORER_URL}/contract/${DEX_CONTRACT_ADDRESS}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-red-200/70 font-mono hover:text-red-300 cursor-pointer"
+                            data-testid={`link-order-${order.id}`}
+                          >
+                            #{order.id}
+                          </a>
+                          <span className={`uppercase text-[10px] font-bold ${order.type === 'buy' ? "text-emerald-500" : "text-red-400"}`}>{order.type}</span>
+                          <span className="text-right text-red-200/70 font-mono">{order.price.toFixed(4)}</span>
+                          <span className="text-right text-red-200/70 font-mono" title={`Amount: ${order.amount}`}>{order.amount.toFixed(order.amount < 1 ? 6 : 2)}</span>
+                          <button
+                            onClick={() => handleCancelOrder(order.id)}
+                            disabled={cancelOrderLoading}
+                            className="text-right text-red-500 hover:text-red-300 disabled:opacity-50 transition-colors"
+                            data-testid={`button-cancel-order-${order.id}`}
+                            title="Cancel order"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      );
+                    })
                   )}
                 </div>
               </>
@@ -1512,6 +1538,35 @@ export default function Dex() {
                 </div>
 
                 <div className="pt-6 space-y-3">
+                  {payAmount && receiveAmount && (
+                    <div className="p-3 bg-red-950/30 border border-red-900/50 rounded space-y-2">
+                      <p className="text-[10px] uppercase text-red-500 font-bold">Order Summary</p>
+                      <div className="text-xs text-red-200/70 space-y-1 font-mono">
+                        <div className="flex justify-between">
+                          <span>You will {activeOrderTab === 'sell' ? 'SELL' : 'BUY'}:</span>
+                          <span className="text-red-300 font-bold">{parseFloat(payAmount).toFixed(4)} {getTokenSymbol(selectedGiveToken, availableTokens)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>You will {activeOrderTab === 'sell' ? 'RECEIVE' : 'PAY'}:</span>
+                          <span className="text-emerald-400 font-bold">{parseFloat(receiveAmount).toFixed(4)} {getTokenSymbol(selectedGetToken, availableTokens)}</span>
+                        </div>
+                        <div className="flex justify-between pt-1 border-t border-red-900/30">
+                          <span>Price:</span>
+                          <span className="text-red-300">{(parseFloat(receiveAmount) / parseFloat(payAmount)).toFixed(6)}</span>
+                        </div>
+                      </div>
+                      <a 
+                        href={`${EXPLORER_URL}/contract/${DEX_CONTRACT_ADDRESS}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[9px] text-red-500 hover:text-red-300 transition-colors inline-block mt-2"
+                        data-testid="link-dex-contract"
+                      >
+                        View DEX Contract on Explorer →
+                      </a>
+                    </div>
+                  )}
+
                   <div className="flex justify-between text-[10px] text-red-500/60 font-mono">
                      <span>Trading Fee</span>
                      <span className="text-red-400">0.1% <span className="text-emerald-500">(0.05% w/ PFORK)</span></span>
