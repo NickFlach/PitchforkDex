@@ -565,52 +565,8 @@ export default function Dex() {
           isPrivateOrder ? privateTakerAddress : '0x0000000000000000000000000000000000000000'
         );
 
-        // Wait a moment and then auto-fill matching orders
+        // Wait for order to be confirmed on chain
         await new Promise(r => setTimeout(r, 1500));
-        
-        // Fetch fresh order book to find matches
-        if (provider) {
-          const { DEX_CONTRACT_ADDRESS } = await import('@/config');
-          const { DEX_ABI } = await import('@/lib/contracts');
-          const { Contract } = await import('ethers');
-          
-          try {
-            const contract = new Contract(DEX_CONTRACT_ADDRESS, DEX_ABI, provider);
-            const count = await contract.orderCount();
-            
-            const orderPromises = [];
-            const start = Math.max(1, Number(count) - 49);
-            for (let i = start; i <= Number(count); i++) {
-              orderPromises.push(contract.orders(i));
-            }
-            
-            const fetchedOrders = await Promise.all(orderPromises);
-            const orders = fetchedOrders.map((order, idx) => {
-              const amountGet = parseFloat(formatUnits(order.amountGet, 18));
-              const amountGive = parseFloat(formatUnits(order.amountGive, 18));
-              
-              const isBuyOrder = order.tokenGet.toLowerCase() === selectedGetToken.toLowerCase();
-              const price = isBuyOrder 
-                ? amountGive / amountGet
-                : amountGet / amountGive;
-              
-              return {
-                id: start + idx,
-                trader: order.trader,
-                tokenGet: order.tokenGet,
-                amountGet: amountGet.toString(),
-                tokenGive: order.tokenGive,
-                amountGive: amountGive.toString(),
-                price: isNaN(price) ? 0 : price,
-              };
-            });
-
-            // Auto-fill matching orders
-            await autoFillMatches(receiveNum, payNum, orders);
-          } catch (e) {
-            console.log('Auto-fill failed:', e);
-          }
-        }
 
       } else {
         // Market order: fill against live order book
