@@ -85,7 +85,7 @@ function getPairTokens(pair: string): [string, string] {
 
 export default function Dex() {
   const [, setLocation] = useLocation();
-  const { address, isConnected, isConnecting, connect, disconnect, selectedRpc, setSelectedRpc, provider } = useWeb3();
+  const { address, isConnected, isConnecting, connect, disconnect, selectedRpc, setSelectedRpc, provider, walletType } = useWeb3();
   const { pforkBalance, gasBalance, refetch: refetchBalances } = useDexBalances();
   const { orders: orderBookData, loading: ordersLoading, refetch: refetchOrderBook } = useOrderBook();
   const { trades: tradeHistoryData, loading: tradesLoading, refetch: refetchTrades } = useTradeHistory();
