@@ -1691,6 +1691,68 @@ export default function Dex() {
         </div>
       </main>
 
+      {/* Contract Info Footer */}
+      <div className="bg-black border-t border-red-900/30 px-4 py-3 flex justify-between items-center text-xs font-mono gap-4">
+        <div className="flex items-center gap-2 text-red-400/70">
+          <ShieldAlert className="w-4 h-4" />
+          <span>Contract Transparency</span>
+        </div>
+        <div className="flex gap-2">
+          <Button
+            onClick={() => {
+              // Download ABI
+              fetch('/api/contract-abi')
+                .then(res => res.json())
+                .then(abi => {
+                  const element = document.createElement('a');
+                  element.setAttribute('href', 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(abi, null, 2)));
+                  element.setAttribute('download', 'PforkDex-ABI.json');
+                  element.style.display = 'none';
+                  document.body.appendChild(element);
+                  element.click();
+                  document.body.removeChild(element);
+                  toast({
+                    title: "ABI Downloaded",
+                    description: "PforkDex-ABI.json has been downloaded",
+                    className: "bg-black border-emerald-900 text-emerald-200 font-mono"
+                  });
+                })
+                .catch(err => {
+                  console.error('Failed to download ABI:', err);
+                  toast({
+                    title: "Download Failed",
+                    description: "Could not download ABI file",
+                    variant: "destructive",
+                    className: "bg-black border-red-900 text-red-500 font-mono"
+                  });
+                });
+            }}
+            className="px-3 py-1.5 bg-red-900/50 hover:bg-red-900/70 border border-red-900 text-red-400 hover:text-red-300 text-xs rounded"
+            data-testid="button-download-abi"
+          >
+            ↓ ABI
+          </Button>
+          <a
+            href={`${EXPLORER_URL}/address/${DEX_CONTRACT_ADDRESS}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-3 py-1.5 bg-red-900/50 hover:bg-red-900/70 border border-red-900 text-red-400 hover:text-red-300 text-xs rounded inline-block"
+            data-testid="link-explorer"
+          >
+            🔍 Explorer
+          </a>
+          <a
+            href="https://github.com/search?q=PforkDex"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-3 py-1.5 bg-red-900/50 hover:bg-red-900/70 border border-red-900 text-red-400 hover:text-red-300 text-xs rounded inline-block"
+            data-testid="link-source"
+          >
+            📄 Source
+          </a>
+        </div>
+      </div>
+
       {/* News Ticker Footer */}
       <div className="h-8 bg-red-950/30 border-t border-red-900/30 relative overflow-hidden flex items-center">
          <div className="absolute left-0 bg-red-900/80 px-3 py-1 text-[10px] font-bold text-white z-20 uppercase tracking-widest flex items-center gap-2">
