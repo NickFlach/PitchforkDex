@@ -181,15 +181,30 @@ export default function Dex() {
       }
       return isUserOrder && isOpen;
     }).map((order: any) => {
-      const isBuy = order.tokenGet.toLowerCase() === selectedGetToken.toLowerCase();
-      const amount = parseFloat(formatUnits(order.amountGet, 18));
-      const price = isBuy 
-        ? parseFloat(formatUnits(order.amountGive, 18)) / amount
-        : parseFloat(formatUnits(order.amountGet, 18)) / parseFloat(formatUnits(order.amountGive, 18));
+      // Use PFORK as fixed reference: if you're GETTING PFORK, it's a BUY order
+      // If you're GIVING PFORK, it's a SELL order
+      const isBuyingPfork = order.tokenGet.toLowerCase() === PFORK_TOKEN_ADDRESS.toLowerCase();
+      const isSellingPfork = order.tokenGive.toLowerCase() === PFORK_TOKEN_ADDRESS.toLowerCase();
+      
+      let type = 'unknown';
+      let amount = 0;
+      let price = 0;
+      
+      if (isBuyingPfork) {
+        // Buying PFORK (selling GAS or other token)
+        type = 'buy';
+        amount = parseFloat(formatUnits(order.amountGet, 18)); // Amount of PFORK
+        price = parseFloat(formatUnits(order.amountGive, 18)) / amount; // GAS per PFORK
+      } else if (isSellingPfork) {
+        // Selling PFORK (buying GAS or other token)
+        type = 'sell';
+        amount = parseFloat(formatUnits(order.amountGive, 18)); // Amount of PFORK given
+        price = parseFloat(formatUnits(order.amountGet, 18)) / amount; // Token received per PFORK
+      }
       
       return {
         id: order.id,
-        type: isBuy ? 'buy' : 'sell',
+        type,
         amount,
         price: isNaN(price) ? 0 : price,
         expiry: order.expiry ? Number(order.expiry) : 0,
@@ -199,7 +214,7 @@ export default function Dex() {
     
     console.log(`User open orders for ${address}:`, filtered.length, filtered);
     return filtered;
-  }, [orderBookData, address, selectedGetToken]);
+  }, [orderBookData, address]);
 
   // Handle cancel order
   const handleCancelOrder = async (orderId: number) => {
