@@ -234,25 +234,34 @@ export default function Dex() {
     }
   };
   
-  // Current market price calculated from actual market action (last trade price for selected pair)
+  // Current market price from last filled order for selected pair
   const CURRENT_PRICE = useMemo(() => {
-    if (tradeHistoryData && tradeHistoryData.length > 0) {
-      // Filter trades for the selected token pair
-      const pairTrades = tradeHistoryData.filter((trade: any) => {
-        const isBuyOrder = trade.tokenGet?.toLowerCase() === selectedGetToken.toLowerCase();
-        const isSellOrder = trade.tokenGive?.toLowerCase() === selectedGetToken.toLowerCase();
-        const isCorrectPair = 
-          (isBuyOrder && trade.tokenGive?.toLowerCase() === selectedGiveToken.toLowerCase()) ||
-          (isSellOrder && trade.tokenGet?.toLowerCase() === selectedGiveToken.toLowerCase());
-        return isCorrectPair;
-      });
-      
-      if (pairTrades.length > 0) {
-        return pairTrades[0].price || 0;
-      }
-    }
-    return 0;
-  }, [tradeHistoryData, selectedGetToken, selectedGiveToken]);
+    if (!orderBookData || orderBookData.length === 0) return 0;
+    
+    // Find filled orders for the selected pair
+    const filledOrders = orderBookData
+      .filter((order: any) => {
+        if (!order.isFilled) return false;
+        const isSelectedPair = 
+          (order.tokenGet.toLowerCase() === selectedGetToken.toLowerCase() && 
+           order.tokenGive.toLowerCase() === selectedGiveToken.toLowerCase()) ||
+          (order.tokenGet.toLowerCase() === selectedGiveToken.toLowerCase() && 
+           order.tokenGive.toLowerCase() === selectedGetToken.toLowerCase());
+        return isSelectedPair;
+      })
+      .sort((a: any, b: any) => Number(b.id) - Number(a.id)); // Sort by ID descending (most recent)
+    
+    if (filledOrders.length === 0) return 0;
+    
+    // Calculate price from the most recent filled order
+    const lastFilled = filledOrders[0];
+    const isBuyOrder = lastFilled.tokenGet.toLowerCase() === selectedGetToken.toLowerCase();
+    const price = isBuyOrder 
+      ? parseFloat(formatUnits(lastFilled.amountGive, 18)) / parseFloat(formatUnits(lastFilled.amountGet, 18))
+      : parseFloat(formatUnits(lastFilled.amountGet, 18)) / parseFloat(formatUnits(lastFilled.amountGive, 18));
+    
+    return isNaN(price) ? 0 : price;
+  }, [orderBookData, selectedGetToken, selectedGiveToken]);
 
   // Calculate total trading volume
   const totalVolume = useMemo(() => {
