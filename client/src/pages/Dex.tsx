@@ -18,7 +18,7 @@ import { WalletSelector } from "@/components/WalletSelector";
 import { DEX_CONTRACT_ADDRESS, EXPLORER_URL, RPC_ENDPOINTS } from "@/config";
 import { NATIVE_GAS, PFORK_TOKEN_ADDRESS } from "@/lib/contracts";
 import { useWeb3 } from "@/contexts/Web3Context";
-import { isMetaMaskInstalled } from "@/lib/walletConnector";
+import { isMetaMaskInstalled, isMobileDevice } from "@/lib/walletConnector";
 import { useDexBalances, useOrderBook, useMakeOrder, useFillOrder, useCancelOrder, useDepositToken, useWithdrawToken, useTradeHistory, usePriceHistory, useTokenBalance, useDepositHistory, useWithdrawalHistory } from "@/hooks/useDexContract";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -328,24 +328,8 @@ export default function Dex() {
     console.log(`Auto-fill complete. Remaining: ${remainingAmount.toFixed(4)}`);
   };
 
-  // Auto-connect on mount if user has previously connected
-  useEffect(() => {
-    const attemptAutoConnect = async () => {
-      if (!isConnected && !isConnecting && !address) {
-        // Give a very small delay to let everything initialize
-        await new Promise(r => setTimeout(r, 500));
-        
-        // Only auto-connect silently - don't show errors
-        try {
-          await connect(selectedRpc, 'metamask');
-        } catch {
-          // Silently fail - user can click connect button if needed
-        }
-      }
-    };
-    
-    attemptAutoConnect();
-  }, []);
+  // No auto-connection on mount - user must explicitly click to connect
+  // This ensures proper wallet connection flow on both mobile and desktop
 
   // Ticker animation
   useEffect(() => {

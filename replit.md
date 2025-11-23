@@ -19,6 +19,14 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes (November 23, 2025)
 
+**Wallet Connection Flow Improvements**:
+- Removed automatic auto-connection on app load - now requires explicit user action
+- Improved MetaMask detection on mobile with proper device type checking
+- On mobile: MetaMask opens via deeplinks (metamask.app.link/dapp/) for easier access
+- Disconnect now properly severs the connection - reconnecting requires user approval again
+- Added WalletConnect as fallback option with mobile support
+- Fixed issue where disconnecting didn't prevent automatic re-connection
+
 **Orderbook UI Improvements**:
 - Updated "Your Orders" section to display both open and filled orders (previously only showed open orders)
 - Added "Status" column with visual badges: "FILLED" (blue) and "OPEN" (green)

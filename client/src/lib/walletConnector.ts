@@ -153,8 +153,22 @@ export function getWalletConnectProvider(): any {
   return walletConnectProvider;
 }
 
+export function isMobileDevice(): boolean {
+  if (typeof window === 'undefined') return false;
+  const userAgent = navigator.userAgent.toLowerCase();
+  return /android|webos|iphone|ipad|ipod|blackberry|iemobile|opera mini/i.test(userAgent);
+}
+
 export function isMetaMaskInstalled(): boolean {
-  return typeof window.ethereum !== 'undefined';
+  if (typeof window === 'undefined') return false;
+  // Check if ethereum is available (browser extension or in-app browser)
+  return typeof window.ethereum !== 'undefined' && window.ethereum?.isMetaMask === true;
+}
+
+export function isMetaMaskMobileAppAvailable(): boolean {
+  if (typeof window === 'undefined') return false;
+  // On mobile, check if the dapp browser is available (MetaMask app's built-in browser)
+  return isMobileDevice() && typeof window.ethereum !== 'undefined' && window.ethereum?.isMetaMask === true;
 }
 
 export async function checkMetaMaskConnection(): Promise<string | null> {

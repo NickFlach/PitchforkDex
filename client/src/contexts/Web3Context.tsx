@@ -29,6 +29,7 @@ export function Web3Provider({ children }: { children: ReactNode }) {
   const [pforkContract, setPforkContract] = useState<Contract | null>(null);
   const [selectedRpc, setSelectedRpc] = useState<string>(DEFAULT_RPC);
   const [walletType, setWalletType] = useState<WalletType | null>(null);
+  const [hasExplicitlyDisconnected, setHasExplicitlyDisconnected] = useState(false);
 
   const disconnect = async () => {
     if (walletType) {
@@ -43,6 +44,8 @@ export function Web3Provider({ children }: { children: ReactNode }) {
     setWalletType(null);
     setDexContract(null);
     setPforkContract(null);
+    setHasExplicitlyDisconnected(true);
+    console.log('Wallet disconnected - user must reconnect manually');
   };
 
   useEffect(() => {
@@ -114,22 +117,11 @@ export function Web3Provider({ children }: { children: ReactNode }) {
     }
   };
 
-  // Check for previous MetaMask connection on mount
+  // NO automatic connection - require user to explicitly connect
   useEffect(() => {
-    const checkConnection = async () => {
-      try {
-        const previousAddr = await checkMetaMaskConnection();
-        if (previousAddr) {
-          console.log('Found previous MetaMask connection, attempting auto-connect...');
-          await connect(selectedRpc, 'metamask');
-        }
-      } catch (error) {
-        // Silently fail if no previous connection
-        console.log('No previous connection found');
-      }
-    };
-
-    checkConnection();
+    // Do not auto-connect on mount. User must explicitly click to connect.
+    // This ensures proper wallet connection flow on both mobile and desktop.
+    console.log('Web3 provider initialized - waiting for user to connect');
   }, []);
 
   return (
