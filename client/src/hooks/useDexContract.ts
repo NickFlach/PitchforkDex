@@ -426,6 +426,238 @@ export function useTradeHistory() {
   return { trades, loading, refetch: fetchTrades };
 }
 
+export function useDepositHistory() {
+  const { provider, address, isConnected } = useWeb3();
+  const [deposits, setDeposits] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  const fetchDeposits = useCallback(async () => {
+    if (!provider || !address) return;
+    
+    setLoading(true);
+    try {
+      const { DEX_CONTRACT_ADDRESS } = await import('@/config');
+      const { DEX_ABI } = await import('@/lib/contracts');
+      const { Contract, id } = await import('ethers');
+      
+      const contract = new Contract(DEX_CONTRACT_ADDRESS, DEX_ABI, provider);
+      
+      // Fetch DepositToken and DepositGas events from the last 2000 blocks
+      const currentBlock = await provider.getBlockNumber();
+      const fromBlock = Math.max(0, currentBlock - 2000);
+      
+      // Get event signatures
+      const depositTokenSig = id('DepositToken(address,address,uint256)');
+      const depositGasSig = id('DepositGas(address,uint256)');
+      
+      const [depositTokenEvents, depositGasEvents] = await Promise.all([
+        provider.getLogs({
+          address: DEX_CONTRACT_ADDRESS,
+          topics: [depositTokenSig, null, null],
+          fromBlock,
+          toBlock: 'latest'
+        }),
+        provider.getLogs({
+          address: DEX_CONTRACT_ADDRESS,
+          topics: [depositGasSig, null, null],
+          fromBlock,
+          toBlock: 'latest'
+        })
+      ]);
+      
+      const depositHistory: any[] = [];
+      
+      // Parse DepositToken events
+      for (const log of depositTokenEvents) {
+        try {
+          const parsed = contract.interface.parseLog(log);
+          if (parsed && parsed.name === 'DepositToken') {
+            const user = parsed.args?.user;
+            if (user?.toLowerCase() === address.toLowerCase()) {
+              const blockTime = await provider.getBlock(log.blockNumber);
+              const timestamp = blockTime?.timestamp || 0;
+              const date = new Date(timestamp * 1000);
+              const time = date.toLocaleTimeString();
+              
+              depositHistory.push({
+                id: log.transactionHash,
+                token: parsed.args?.token,
+                amount: parseFloat(formatUnits(parsed.args?.amount || 0, 18)),
+                type: 'PFORK',
+                time,
+                timestamp,
+                txHash: log.transactionHash,
+              });
+            }
+          }
+        } catch (err) {
+          console.log('Error parsing deposit token event:', err);
+        }
+      }
+      
+      // Parse DepositGas events
+      for (const log of depositGasEvents) {
+        try {
+          const parsed = contract.interface.parseLog(log);
+          if (parsed && parsed.name === 'DepositGas') {
+            const user = parsed.args?.user;
+            if (user?.toLowerCase() === address.toLowerCase()) {
+              const blockTime = await provider.getBlock(log.blockNumber);
+              const timestamp = blockTime?.timestamp || 0;
+              const date = new Date(timestamp * 1000);
+              const time = date.toLocaleTimeString();
+              
+              depositHistory.push({
+                id: log.transactionHash,
+                amount: parseFloat(formatUnits(parsed.args?.amount || 0, 18)),
+                type: 'GAS',
+                time,
+                timestamp,
+                txHash: log.transactionHash,
+              });
+            }
+          }
+        } catch (err) {
+          console.log('Error parsing deposit gas event:', err);
+        }
+      }
+      
+      // Sort by timestamp, most recent first
+      setDeposits(depositHistory.sort((a, b) => b.timestamp - a.timestamp).slice(0, 50));
+    } catch (error) {
+      console.error('Failed to fetch deposit history:', error);
+    } finally {
+      setLoading(false);
+    }
+  }, [provider, address]);
+
+  useEffect(() => {
+    if (isConnected && address) {
+      fetchDeposits();
+      const interval = setInterval(fetchDeposits, 15000);
+      return () => clearInterval(interval);
+    }
+  }, [isConnected, address, fetchDeposits]);
+
+  return { deposits, loading, refetch: fetchDeposits };
+}
+
+export function useWithdrawalHistory() {
+  const { provider, address, isConnected } = useWeb3();
+  const [withdrawals, setWithdrawals] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  const fetchWithdrawals = useCallback(async () => {
+    if (!provider || !address) return;
+    
+    setLoading(true);
+    try {
+      const { DEX_CONTRACT_ADDRESS } = await import('@/config');
+      const { DEX_ABI } = await import('@/lib/contracts');
+      const { Contract, id } = await import('ethers');
+      
+      const contract = new Contract(DEX_CONTRACT_ADDRESS, DEX_ABI, provider);
+      
+      // Fetch WithdrawToken and WithdrawGas events from the last 2000 blocks
+      const currentBlock = await provider.getBlockNumber();
+      const fromBlock = Math.max(0, currentBlock - 2000);
+      
+      // Get event signatures
+      const withdrawTokenSig = id('WithdrawToken(address,address,uint256)');
+      const withdrawGasSig = id('WithdrawGas(address,uint256)');
+      
+      const [withdrawTokenEvents, withdrawGasEvents] = await Promise.all([
+        provider.getLogs({
+          address: DEX_CONTRACT_ADDRESS,
+          topics: [withdrawTokenSig, null, null],
+          fromBlock,
+          toBlock: 'latest'
+        }),
+        provider.getLogs({
+          address: DEX_CONTRACT_ADDRESS,
+          topics: [withdrawGasSig, null, null],
+          fromBlock,
+          toBlock: 'latest'
+        })
+      ]);
+      
+      const withdrawalHistory: any[] = [];
+      
+      // Parse WithdrawToken events
+      for (const log of withdrawTokenEvents) {
+        try {
+          const parsed = contract.interface.parseLog(log);
+          if (parsed && parsed.name === 'WithdrawToken') {
+            const user = parsed.args?.user;
+            if (user?.toLowerCase() === address.toLowerCase()) {
+              const blockTime = await provider.getBlock(log.blockNumber);
+              const timestamp = blockTime?.timestamp || 0;
+              const date = new Date(timestamp * 1000);
+              const time = date.toLocaleTimeString();
+              
+              withdrawalHistory.push({
+                id: log.transactionHash,
+                token: parsed.args?.token,
+                amount: parseFloat(formatUnits(parsed.args?.amount || 0, 18)),
+                type: 'PFORK',
+                time,
+                timestamp,
+                txHash: log.transactionHash,
+              });
+            }
+          }
+        } catch (err) {
+          console.log('Error parsing withdrawal token event:', err);
+        }
+      }
+      
+      // Parse WithdrawGas events
+      for (const log of withdrawGasEvents) {
+        try {
+          const parsed = contract.interface.parseLog(log);
+          if (parsed && parsed.name === 'WithdrawGas') {
+            const user = parsed.args?.user;
+            if (user?.toLowerCase() === address.toLowerCase()) {
+              const blockTime = await provider.getBlock(log.blockNumber);
+              const timestamp = blockTime?.timestamp || 0;
+              const date = new Date(timestamp * 1000);
+              const time = date.toLocaleTimeString();
+              
+              withdrawalHistory.push({
+                id: log.transactionHash,
+                amount: parseFloat(formatUnits(parsed.args?.amount || 0, 18)),
+                type: 'GAS',
+                time,
+                timestamp,
+                txHash: log.transactionHash,
+              });
+            }
+          }
+        } catch (err) {
+          console.log('Error parsing withdrawal gas event:', err);
+        }
+      }
+      
+      // Sort by timestamp, most recent first
+      setWithdrawals(withdrawalHistory.sort((a, b) => b.timestamp - a.timestamp).slice(0, 50));
+    } catch (error) {
+      console.error('Failed to fetch withdrawal history:', error);
+    } finally {
+      setLoading(false);
+    }
+  }, [provider, address]);
+
+  useEffect(() => {
+    if (isConnected && address) {
+      fetchWithdrawals();
+      const interval = setInterval(fetchWithdrawals, 15000);
+      return () => clearInterval(interval);
+    }
+  }, [isConnected, address, fetchWithdrawals]);
+
+  return { withdrawals, loading, refetch: fetchWithdrawals };
+}
+
 export function usePriceHistory() {
   const { provider, isConnected } = useWeb3();
   const [priceData, setPriceData] = useState<any[]>([]);

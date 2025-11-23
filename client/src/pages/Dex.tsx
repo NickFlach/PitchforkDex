@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLocation } from "wouter";
 import { formatUnits } from "ethers";
-import { ArrowRightLeft, TrendingUp, History, Wallet, AlertTriangle, Radio, BookOpen, ShieldAlert, ChevronUp, ChevronDown, Zap, Settings, Clock, Lock, Droplet, Trash2 } from "lucide-react";
+import { ArrowRightLeft, ArrowDownLeft, ArrowUpRight, TrendingUp, History, Wallet, AlertTriangle, Radio, BookOpen, ShieldAlert, ChevronUp, ChevronDown, Zap, Settings, Clock, Lock, Droplet, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,7 +19,7 @@ import { DEX_CONTRACT_ADDRESS, EXPLORER_URL, RPC_ENDPOINTS } from "@/config";
 import { NATIVE_GAS, PFORK_TOKEN_ADDRESS } from "@/lib/contracts";
 import { useWeb3 } from "@/contexts/Web3Context";
 import { isMetaMaskInstalled } from "@/lib/walletConnector";
-import { useDexBalances, useOrderBook, useMakeOrder, useFillOrder, useCancelOrder, useDepositToken, useWithdrawToken, useTradeHistory, usePriceHistory, useTokenBalance } from "@/hooks/useDexContract";
+import { useDexBalances, useOrderBook, useMakeOrder, useFillOrder, useCancelOrder, useDepositToken, useWithdrawToken, useTradeHistory, usePriceHistory, useTokenBalance, useDepositHistory, useWithdrawalHistory } from "@/hooks/useDexContract";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 // Clear any cached phantom orders from localStorage on mount
@@ -90,6 +90,8 @@ export default function Dex() {
   const { orders: orderBookData, loading: ordersLoading, refetch: refetchOrderBook } = useOrderBook();
   const { trades: tradeHistoryData, loading: tradesLoading, refetch: refetchTrades } = useTradeHistory();
   const { priceData: chartData, loading: chartLoading, refetch: refetchChart } = usePriceHistory();
+  const { deposits: depositHistory, loading: depositsLoading, refetch: refetchDeposits } = useDepositHistory();
+  const { withdrawals: withdrawalHistory, loading: withdrawalsLoading, refetch: refetchWithdrawals } = useWithdrawalHistory();
   const { makeOrder: contractMakeOrder, loading: makeOrderLoading } = useMakeOrder();
   const { fillOrder: contractFillOrder, loading: fillOrderLoading } = useFillOrder();
   const { cancelOrder: contractCancelOrder, loading: cancelOrderLoading } = useCancelOrder();
@@ -166,7 +168,7 @@ export default function Dex() {
   const [tabsValue, setTabsValue] = useState("deposit");
   
   // Track which view in the right panel (market trades vs orders)
-  const [rightPanelView, setRightPanelView] = useState<"trades" | "orders">("trades");
+  const [rightPanelView, setRightPanelView] = useState<"trades" | "orders" | "deposits" | "withdrawals">("trades");
   
   // Get user's open orders (filtered by address)
   const userOpenOrders = useMemo(() => {
@@ -1039,29 +1041,51 @@ export default function Dex() {
 
           {/* Recent Trades / Your Orders */}
           <Card className="bg-black/60 border-red-900/30 h-56 flex flex-col backdrop-blur-sm">
-             <div className="p-3 border-b border-red-900/20 bg-red-950/10 flex justify-between items-center">
-               <div className="flex gap-2">
+             <div className="p-3 border-b border-red-900/20 bg-red-950/10 flex justify-between items-center overflow-x-auto">
+               <div className="flex gap-1 whitespace-nowrap">
                  <button
                    onClick={() => setRightPanelView('trades')}
-                   className={`flex items-center gap-2 text-sm uppercase tracking-wider font-bold px-3 py-1 rounded transition-all ${
+                   className={`flex items-center gap-2 text-xs sm:text-sm uppercase tracking-wider font-bold px-2 sm:px-3 py-1 rounded transition-all ${
                      rightPanelView === 'trades'
                        ? 'bg-red-900/30 text-red-500 border border-red-900/50'
                        : 'text-red-500/50 hover:text-red-500'
                    }`}
                    data-testid="button-view-trades"
                  >
-                   <History className="w-4 h-4" /> Market Trades
+                   <History className="w-3 h-3 sm:w-4 sm:h-4" /> <span className="hidden sm:inline">Market Trades</span><span className="sm:hidden">Trades</span>
                  </button>
                  <button
                    onClick={() => setRightPanelView('orders')}
-                   className={`flex items-center gap-2 text-sm uppercase tracking-wider font-bold px-3 py-1 rounded transition-all ${
+                   className={`flex items-center gap-2 text-xs sm:text-sm uppercase tracking-wider font-bold px-2 sm:px-3 py-1 rounded transition-all ${
                      rightPanelView === 'orders'
                        ? 'bg-red-900/30 text-red-500 border border-red-900/50'
                        : 'text-red-500/50 hover:text-red-500'
                    }`}
                    data-testid="button-view-orders"
                  >
-                   <BookOpen className="w-4 h-4" /> Your Orders
+                   <BookOpen className="w-3 h-3 sm:w-4 sm:h-4" /> <span className="hidden sm:inline">Your Orders</span><span className="sm:hidden">Orders</span>
+                 </button>
+                 <button
+                   onClick={() => setRightPanelView('deposits')}
+                   className={`flex items-center gap-2 text-xs sm:text-sm uppercase tracking-wider font-bold px-2 sm:px-3 py-1 rounded transition-all ${
+                     rightPanelView === 'deposits'
+                       ? 'bg-yellow-900/30 text-yellow-500 border border-yellow-900/50'
+                       : 'text-red-500/50 hover:text-red-500'
+                   }`}
+                   data-testid="button-view-deposits"
+                 >
+                   <ArrowDownLeft className="w-3 h-3 sm:w-4 sm:h-4" /> <span className="hidden sm:inline">Deposits</span><span className="sm:hidden">Dep</span>
+                 </button>
+                 <button
+                   onClick={() => setRightPanelView('withdrawals')}
+                   className={`flex items-center gap-2 text-xs sm:text-sm uppercase tracking-wider font-bold px-2 sm:px-3 py-1 rounded transition-all ${
+                     rightPanelView === 'withdrawals'
+                       ? 'bg-orange-900/30 text-orange-500 border border-orange-900/50'
+                       : 'text-red-500/50 hover:text-red-500'
+                   }`}
+                   data-testid="button-view-withdrawals"
+                 >
+                   <ArrowUpRight className="w-3 h-3 sm:w-4 sm:h-4" /> <span className="hidden sm:inline">Withdrawals</span><span className="sm:hidden">Wth</span>
                  </button>
                </div>
             </div>
@@ -1092,7 +1116,7 @@ export default function Dex() {
                   )}
                 </div>
               </>
-            ) : (
+            ) : rightPanelView === 'orders' ? (
               <>
                 <div className="grid grid-cols-5 text-[10px] uppercase text-red-500/50 p-2 border-b border-red-900/10">
                   <span>#ID</span>
@@ -1123,6 +1147,74 @@ export default function Dex() {
                         >
                           <Trash2 className="w-3 h-3" />
                         </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </>
+            ) : rightPanelView === 'deposits' ? (
+              <>
+                <div className="grid grid-cols-4 text-[10px] uppercase text-yellow-500/50 p-2 border-b border-yellow-900/10">
+                  <span>Token</span>
+                  <span className="text-right">Amount</span>
+                  <span className="text-right">Time</span>
+                  <span className="text-right">Hash</span>
+                </div>
+                
+                <div className="overflow-y-auto flex-1 p-2 space-y-0.5 scrollbar-hide">
+                  {depositsLoading ? (
+                    <div className="text-center text-yellow-500/50 text-xs py-4">Loading deposits...</div>
+                  ) : depositHistory.length === 0 ? (
+                    <div className="text-center text-yellow-500/50 text-xs py-4">No deposits yet</div>
+                  ) : (
+                    depositHistory.map((deposit, i) => (
+                      <div key={deposit.id || i} className="grid grid-cols-4 text-xs hover:bg-yellow-900/10 p-1 border-b border-yellow-900/5 last:border-0">
+                        <span className="text-yellow-400 font-mono uppercase">{deposit.type}</span>
+                        <span className="text-right text-yellow-200/70 font-mono">{deposit.amount.toFixed(4)}</span>
+                        <span className="text-right text-yellow-200/40 text-[9px]">{deposit.time}</span>
+                        <a 
+                          href={`${EXPLORER_URL}/tx/${deposit.txHash}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-right text-yellow-500 hover:text-yellow-300 text-[9px] font-mono truncate"
+                          data-testid="link-deposit-tx"
+                        >
+                          {deposit.txHash?.slice(0, 8)}...
+                        </a>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="grid grid-cols-4 text-[10px] uppercase text-orange-500/50 p-2 border-b border-orange-900/10">
+                  <span>Token</span>
+                  <span className="text-right">Amount</span>
+                  <span className="text-right">Time</span>
+                  <span className="text-right">Hash</span>
+                </div>
+                
+                <div className="overflow-y-auto flex-1 p-2 space-y-0.5 scrollbar-hide">
+                  {withdrawalsLoading ? (
+                    <div className="text-center text-orange-500/50 text-xs py-4">Loading withdrawals...</div>
+                  ) : withdrawalHistory.length === 0 ? (
+                    <div className="text-center text-orange-500/50 text-xs py-4">No withdrawals yet</div>
+                  ) : (
+                    withdrawalHistory.map((withdrawal, i) => (
+                      <div key={withdrawal.id || i} className="grid grid-cols-4 text-xs hover:bg-orange-900/10 p-1 border-b border-orange-900/5 last:border-0">
+                        <span className="text-orange-400 font-mono uppercase">{withdrawal.type}</span>
+                        <span className="text-right text-orange-200/70 font-mono">{withdrawal.amount.toFixed(4)}</span>
+                        <span className="text-right text-orange-200/40 text-[9px]">{withdrawal.time}</span>
+                        <a 
+                          href={`${EXPLORER_URL}/tx/${withdrawal.txHash}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-right text-orange-500 hover:text-orange-300 text-[9px] font-mono truncate"
+                          data-testid="link-withdrawal-tx"
+                        >
+                          {withdrawal.txHash?.slice(0, 8)}...
+                        </a>
                       </div>
                     ))
                   )}
