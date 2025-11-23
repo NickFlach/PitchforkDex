@@ -17,6 +17,18 @@ The platform consists of:
 
 Preferred communication style: Simple, everyday language.
 
+## Recent Changes (November 23, 2025)
+
+**Orderbook UI Improvements**:
+- Updated "Your Orders" section to display both open and filled orders (previously only showed open orders)
+- Added "Status" column with visual badges: "FILLED" (blue) and "OPEN" (green)
+- Implemented visual distinction for filled orders:
+  - Reduced opacity (40%) for entire row
+  - Line-through styling on ID, price, and amount
+  - Disabled cancel button with tooltip "Cannot cancel filled order"
+- Main orderbook (bids/asks) now shows filled orders with same visual treatment
+- Console logging enhanced to show order counts: total, open, and filled
+
 ## System Architecture
 
 ### Smart Contract Design
@@ -72,10 +84,11 @@ Preferred communication style: Simple, everyday language.
 - Real-time balance updates and order book polling
 
 **Trading Interface**:
-- Order book visualization with bid/ask spread
+- Order book visualization with bid/ask spread showing both open and filled orders
+- Visual distinction for filled orders (opacity, strikethrough, status badges)
 - Chart integration using Recharts
 - Token manager for adding/verifying tokens
-- Trade history and order management
+- Trade history and order management with FILLED/OPEN status indicators
 
 ### Backend Architecture
 
