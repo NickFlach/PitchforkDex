@@ -1741,15 +1741,40 @@ export default function Dex() {
           >
             🔍 Explorer
           </a>
-          <a
-            href="https://github.com/search?q=PforkDex"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="px-3 py-1.5 bg-red-900/50 hover:bg-red-900/70 border border-red-900 text-red-400 hover:text-red-300 text-xs rounded inline-block"
-            data-testid="link-source"
+          <Button
+            onClick={() => {
+              // Download Solidity source
+              fetch('/api/contract-source')
+                .then(res => res.text())
+                .then(source => {
+                  const element = document.createElement('a');
+                  element.setAttribute('href', 'data:text/plain;charset=utf-8,' + encodeURIComponent(source));
+                  element.setAttribute('download', 'PforkDex.sol');
+                  element.style.display = 'none';
+                  document.body.appendChild(element);
+                  element.click();
+                  document.body.removeChild(element);
+                  toast({
+                    title: "Source Downloaded",
+                    description: "PforkDex.sol has been downloaded",
+                    className: "bg-black border-emerald-900 text-emerald-200 font-mono"
+                  });
+                })
+                .catch(err => {
+                  console.error('Failed to download source:', err);
+                  toast({
+                    title: "Download Failed",
+                    description: "Could not download source file",
+                    variant: "destructive",
+                    className: "bg-black border-red-900 text-red-500 font-mono"
+                  });
+                });
+            }}
+            className="px-3 py-1.5 bg-red-900/50 hover:bg-red-900/70 border border-red-900 text-red-400 hover:text-red-300 text-xs rounded"
+            data-testid="button-download-source"
           >
-            📄 Source
-          </a>
+            ↓ Source
+          </Button>
         </div>
       </div>
 

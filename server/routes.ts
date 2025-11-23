@@ -422,6 +422,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Download contract source code (Solidity)
+  app.get("/api/contract-source", (req, res) => {
+    try {
+      // Read the Solidity file from the smart contracts directory
+      const fs = require('fs');
+      const path = require('path');
+      const filePath = path.join(__dirname, '..', 'smart-contracts', 'contracts', 'PforkDex.sol');
+      
+      const solidityCode = fs.readFileSync(filePath, 'utf8');
+      
+      res.setHeader("Content-Type", "text/plain");
+      res.setHeader("Content-Disposition", 'attachment; filename="PforkDex.sol"');
+      res.send(solidityCode);
+    } catch (error) {
+      console.error("Error downloading source code:", error);
+      res.status(500).json({ error: "Failed to download source code" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
