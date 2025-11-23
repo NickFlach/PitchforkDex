@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { BrowserProvider, Contract } from 'ethers';
 import { connectWallet, getConnectedAddress, checkPreviousConnection } from '@/lib/web3';
+import { connectMetaMask, connectWalletConnect, disconnectWallet, isMetaMaskInstalled, checkMetaMaskConnection, type WalletType } from '@/lib/walletConnector';
 import { DEX_CONTRACT_ADDRESS, PFORK_TOKEN_ADDRESS, DEFAULT_RPC } from '@/config';
 import { DEX_ABI, ERC20_ABI } from '@/lib/contracts';
 
@@ -9,12 +10,13 @@ interface Web3ContextType {
   address: string | null;
   isConnected: boolean;
   isConnecting: boolean;
-  connect: (rpc?: string) => Promise<void>;
+  connect: (rpc?: string, walletType?: WalletType) => Promise<void>;
   disconnect: () => void;
   dexContract: Contract | null;
   pforkContract: Contract | null;
   selectedRpc: string;
   setSelectedRpc: (rpc: string) => void;
+  walletType: WalletType | null;
 }
 
 const Web3Context = createContext<Web3ContextType | undefined>(undefined);
@@ -26,23 +28,31 @@ export function Web3Provider({ children }: { children: ReactNode }) {
   const [dexContract, setDexContract] = useState<Contract | null>(null);
   const [pforkContract, setPforkContract] = useState<Contract | null>(null);
   const [selectedRpc, setSelectedRpc] = useState<string>(DEFAULT_RPC);
+  const [walletType, setWalletType] = useState<WalletType | null>(null);
 
-  const disconnect = () => {
+  const disconnect = async () => {
+    if (walletType) {
+      try {
+        await disconnectWallet(walletType);
+      } catch (error) {
+        console.error('Error disconnecting:', error);
+      }
+    }
     setProvider(null);
     setAddress(null);
+    setWalletType(null);
     setDexContract(null);
     setPforkContract(null);
   };
 
   useEffect(() => {
-    // Only listen for MetaMask events, don't auto-connect on page load
-    if (typeof window.ethereum !== 'undefined') {
+    // Listen for wallet events
+    if (isMetaMaskInstalled()) {
       const handleAccountsChanged = async (accounts: string[]) => {
         if (accounts.length === 0) {
-          // User disconnected in MetaMask
-          disconnect();
+          await disconnect();
         } else if (address && address.toLowerCase() !== accounts[0].toLowerCase()) {
-          // User switched account in MetaMask while we're connected
+          // User switched account
           const browserProvider = new BrowserProvider(window.ethereum);
           setProvider(browserProvider);
           setAddress(accounts[0]);
@@ -58,37 +68,44 @@ export function Web3Provider({ children }: { children: ReactNode }) {
         }
       };
 
-      window.ethereum.on('accountsChanged', handleAccountsChanged);
-
-      window.ethereum.on('chainChanged', () => {
+      const handleChainChanged = () => {
         window.location.reload();
-      });
+      };
+
+      window.ethereum.on('accountsChanged', handleAccountsChanged);
+      window.ethereum.on('chainChanged', handleChainChanged);
 
       return () => {
         window.ethereum?.removeListener('accountsChanged', handleAccountsChanged);
-        window.ethereum?.removeListener('chainChanged', () => {});
+        window.ethereum?.removeListener('chainChanged', handleChainChanged);
       };
     }
   }, [address]);
 
-  const connect = async (rpc: string = selectedRpc) => {
+  const connect = async (rpc: string = selectedRpc, walletTypeParam: WalletType = 'metamask') => {
     setIsConnecting(true);
     try {
-      const browserProvider = await connectWallet(rpc);
-      if (browserProvider) {
-        const signer = await browserProvider.getSigner();
-        const addr = await signer.getAddress();
-        
-        console.log('Connected to wallet:', addr);
-        
-        setProvider(browserProvider);
-        setAddress(addr);
-        setSelectedRpc(rpc);
-        
-        // Initialize contracts
-        setDexContract(new Contract(DEX_CONTRACT_ADDRESS, DEX_ABI, signer));
-        setPforkContract(new Contract(PFORK_TOKEN_ADDRESS, ERC20_ABI, signer));
+      let connectedWallet;
+      
+      if (walletTypeParam === 'walletconnect') {
+        connectedWallet = await connectWalletConnect(rpc);
+      } else {
+        // Default to MetaMask
+        connectedWallet = await connectMetaMask(rpc);
       }
+      
+      const signer = await connectedWallet.provider.getSigner();
+      
+      setProvider(connectedWallet.provider);
+      setAddress(connectedWallet.address);
+      setWalletType(connectedWallet.walletType);
+      setSelectedRpc(rpc);
+      
+      // Initialize contracts
+      setDexContract(new Contract(DEX_CONTRACT_ADDRESS, DEX_ABI, signer));
+      setPforkContract(new Contract(PFORK_TOKEN_ADDRESS, ERC20_ABI, signer));
+      
+      console.log(`Connected via ${connectedWallet.walletType}:`, connectedWallet.address);
     } catch (error) {
       console.error('Connection error:', error);
       throw error;
@@ -97,14 +114,14 @@ export function Web3Provider({ children }: { children: ReactNode }) {
     }
   };
 
-  // Check for previous connection on mount
+  // Check for previous MetaMask connection on mount
   useEffect(() => {
     const checkConnection = async () => {
       try {
-        const previousAddr = await checkPreviousConnection();
+        const previousAddr = await checkMetaMaskConnection();
         if (previousAddr) {
-          console.log('Found previous connection, attempting auto-connect...');
-          await connect(selectedRpc);
+          console.log('Found previous MetaMask connection, attempting auto-connect...');
+          await connect(selectedRpc, 'metamask');
         }
       } catch (error) {
         // Silently fail if no previous connection
@@ -128,6 +145,7 @@ export function Web3Provider({ children }: { children: ReactNode }) {
         pforkContract,
         selectedRpc,
         setSelectedRpc,
+        walletType,
       }}
     >
       {children}

@@ -14,9 +14,11 @@ import { createChart } from 'lightweight-charts';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import TokenManager from "./TokenManager";
+import { WalletSelector } from "@/components/WalletSelector";
 import { DEX_CONTRACT_ADDRESS, EXPLORER_URL, RPC_ENDPOINTS } from "@/config";
 import { NATIVE_GAS, PFORK_TOKEN_ADDRESS } from "@/lib/contracts";
 import { useWeb3 } from "@/contexts/Web3Context";
+import { isMetaMaskInstalled } from "@/lib/walletConnector";
 import { useDexBalances, useOrderBook, useMakeOrder, useFillOrder, useCancelOrder, useDepositToken, useWithdrawToken, useTradeHistory, usePriceHistory, useTokenBalance } from "@/hooks/useDexContract";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -107,6 +109,7 @@ export default function Dex() {
   const [withdrawPforkAmount, setWithdrawPforkAmount] = useState("");
   const [tickerIndex, setTickerIndex] = useState(0);
   const [showDisconnect, setShowDisconnect] = useState(false);
+  const [showWalletSelector, setShowWalletSelector] = useState(false);
   
   // Token switching state
   const [availableTokens, setAvailableTokens] = useState<any[]>([]);
@@ -319,7 +322,7 @@ export default function Dex() {
         
         // Only auto-connect silently - don't show errors
         try {
-          await connect();
+          await connect(selectedRpc, 'metamask');
         } catch {
           // Silently fail - user can click connect button if needed
         }
@@ -337,24 +340,32 @@ export default function Dex() {
     return () => clearInterval(interval);
   }, []);
 
-  const handleConnect = async () => {
+  const handleConnect = () => {
+    setShowWalletSelector(true);
+  };
+
+  const handleSelectWallet = async (walletType: 'metamask' | 'walletconnect') => {
     try {
-      await connect();
+      await connect(selectedRpc, walletType);
       setShowDisconnect(false);
       toast({
         title: "Connected to NEO X",
-        description: "Wallet connected successfully",
+        description: `Wallet connected successfully via ${walletType === 'metamask' ? 'MetaMask' : 'WalletConnect'}`,
         className: "bg-black border-red-900 text-red-500 font-mono"
       });
     } catch (error: any) {
       let errorMsg = "Failed to connect wallet";
       
-      if (error.message?.includes('MetaMask')) {
-        errorMsg = "MetaMask not found. Please install MetaMask extension.";
+      if (error.message?.includes('not installed')) {
+        errorMsg = walletType === 'metamask' 
+          ? "MetaMask not found. Please install MetaMask extension."
+          : "WalletConnect initialization failed. Please try again.";
       } else if (error.message?.includes('No accounts')) {
         errorMsg = "No accounts found. Please create an account in your wallet.";
       } else if (error.code === 4001) {
         errorMsg = "Connection rejected. Please approve the connection in your wallet.";
+      } else if (error.message?.includes('QrModal')) {
+        errorMsg = "WalletConnect modal failed. Please try MetaMask instead.";
       }
       
       toast({
@@ -821,7 +832,8 @@ export default function Dex() {
             <Select value={selectedRpc} onValueChange={(rpc) => { 
               if (isConnected) {
                 // Auto-reconnect with new RPC if already connected
-                connect(rpc);
+                const currentWallet = walletType || 'metamask';
+                connect(rpc, currentWallet as any);
               } else {
                 // Just update RPC for next connection
                 setSelectedRpc(rpc);
@@ -902,6 +914,14 @@ export default function Dex() {
             )}
           </div>
         </div>
+
+        <WalletSelector
+          isOpen={showWalletSelector}
+          onClose={() => setShowWalletSelector(false)}
+          onSelectWallet={handleSelectWallet}
+          isConnecting={isConnecting}
+          hasMetaMask={isMetaMaskInstalled()}
+        />
       </header>
 
       <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 p-4 md:p-6 relative z-10">
